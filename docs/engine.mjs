@@ -1,12 +1,12 @@
-import {chooseSearchAI} from "./ai.mjs?v=0.4";
-import {classify} from "./rules.mjs?v=0.4";
+import {chooseSearchAI} from "./ai.mjs?v=0.5";
+import {classify} from "./rules.mjs?v=0.5";
 export const SUITS = [
   { name: "spades", symbol: "♠", colour: "black" },
   { name: "hearts", symbol: "♥", colour: "red" },
   { name: "clubs", symbol: "♣", colour: "black" },
   { name: "diamonds", symbol: "♦", colour: "red" }
 ];
-export const DEFAULTS = { health: 20, handSize: 5, difficulty: "expert", starter: "random", lower: "keep", combo:false, suitBlock:false, aceDodge:false };
+export const DEFAULTS = { health: 20, handSize: 5, difficulty: "expert", starter: "random", lower: "restart", combo:false, suitBlock:false, aceDodge:true };
 export const rank = c => ({1:"A",11:"J",12:"Q",13:"K"}[c.value] || String(c.value));
 export const shortCard = c => rank(c) + c.symbol;
 export const fullCard = c => ({1:"Ace",11:"Jack",12:"Queen",13:"King"}[c.value] || c.value) + " of " + c.suit;
@@ -28,11 +28,11 @@ export function createGame(settings={},rng=Math.random) {
 }
 export const target = g => g.row.at(-1)?.card.value ?? 0;
 export const first = g => g.row[0]?.card ?? null;
-export function outcome(g,card,mode="normal") {
-  return classify(g.settings,target(g),g.row.at(-1)?.card.suit,card.value,card.suit,mode==="dodge");
+export function outcome(g,card) {
+  return classify(g.settings,target(g),g.row.at(-1)?.card.suit,card.value,card.suit);
 }
 export function legalMoves(g,who=g.turn) {
-  return g.hands[who].flatMap(c=>outcome(g,c,"dodge")?[c.id,c.id+":dodge"]:[c.id]);
+  return g.hands[who].map(c=>c.id);
 }
 function refill(g,who,rng) {
   let recycled=0;
@@ -51,16 +51,14 @@ function refill(g,who,rng) {
 }
 export function play(g,who,cardId,rng=Math.random) {
   if(g.winner!==null || g.turn!==who || typeof cardId!=="string") return null;
-  const [id,mode="normal",...extra]=cardId.split(":");
-  if(extra.length || !["normal","dodge"].includes(mode))return null;
-  const index=g.hands[who].findIndex(c=>c.id===id);
+  const index=g.hands[who].findIndex(c=>c.id===cardId);
   if(index===-1)return null;
-  const card=g.hands[who][index],prior=target(g),result=outcome(g,card,mode);
+  const card=g.hands[who][index],prior=target(g),result=outcome(g,card);
   if(!result)return null;
   g.hands[who].splice(index,1);
   g.moves++;
   g.row.push({card,player:who,move:g.moves});
-  g.longest=Math.max(g.longest,g.row.length);
+  if(result.type!=="dodge" && !(g.settings.lower==="restart" && ["damage","block"].includes(result.type)))g.longest=Math.max(g.longest,g.row.length);
   let recovered=null;
   let damagedPlayer=null;
   if(result.type==="counter"){
@@ -70,8 +68,10 @@ export function play(g,who,cardId,rng=Math.random) {
     g.row=[];
     g.stats[who].counters++;
   }else if(result.type==="dodge"){
+    // Discard the previous exchange, but the Ace is the first card of the next one.
+    const latest=g.row.pop();
     g.discard.push(...g.row.map(e=>e.card));
-    g.row=[];
+    g.row=[latest];
     g.stats[who].dodges++;
   }else if(result.type==="damage"||result.type==="block"){
     damagedPlayer=who;
@@ -90,6 +90,7 @@ export function play(g,who,cardId,rng=Math.random) {
     g.stats[1-damagedPlayer].damage+=result.damage;
     if(g.hp[damagedPlayer]===0)g.winner=1-damagedPlayer;
   }
+  g.longest=Math.max(g.longest,g.row.length);
   const recycled=g.winner===null?refill(g,who,rng):0;
   const event={move:g.moves,player:who,card,prior,type:result.type,damage:result.damage,damagedPlayer,recovered,hp:[...g.hp],rowLength:g.row.length,recycled};
   g.log.push(event);
@@ -120,7 +121,7 @@ export function chooseLegacyAI(g,rng=Math.random) {
     if(o.type==="counter"){
       score+=0.65+(first(g)?.value||1)*saving;
     }else{
-      const reward=g.row.length && !(o.type==="damage" && g.settings.lower==="restart") ? first(g).value : c.value;
+      const reward=g.row.length && !(["damage","block"].includes(o.type) && g.settings.lower==="restart") && o.type!=="dodge" ? first(g).value : c.value;
       let impact=0;
       for(const h of possibleHands){
         if(h.some(x=>x.value===c.value)) {impact-=0.12+reward*0.035;continue;}
@@ -143,8 +144,7 @@ export function chooseAI(g,rng=Math.random) {
     if(!g.settings.combo&&!g.settings.suitBlock&&!g.settings.aceDodge)return chooseLegacyAI(g,rng);
     const choices=legalMoves(g,1);
     const safe=choices.filter(id=>{
-      const [cardId,mode]=id.split(":");
-      const o=outcome(g,g.hands[1].find(c=>c.id===cardId),mode);
+      const o=outcome(g,g.hands[1].find(c=>c.id===id));
       return o.damagesOpponent||o.damage<g.hp[1];
     });
     const pool=safe.length?safe:choices;

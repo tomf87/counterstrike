@@ -27,15 +27,17 @@ Run node test.mjs to test the rules and simulate games. No dependencies are requ
 - test.mjs: rules and simulation tests
 - bench.mjs: seeded AI comparison against baseline strategies
 
-## Optional rules (v0.4)
+## Rules and optional rules (v0.5)
 
-Every session starts with the configuration screen. Toggle individual rules, or leave all off for the original game:
+Every session starts with the configuration screen. Lower cards start a new row by default, discarding the previous cards after any damage is applied. The old keep-row rule is still available. The additional rules can be toggled individually:
 
 - Combo attacks: exactly one rank higher than a non-empty row deals 1 damage to the opponent.
 - Matching-suit blocks: lower card of the same suit reduces damage taken by 2, minimum 0.
-- Ace dodges: optionally clear the row with an Ace, taking no damage and recovering no card. Aces may still be played as rank 1.
+- Ace dodges (on by default): an Ace played into a non-empty row automatically avoids damage, discards the previous row, and becomes the first card of a new row at rank 1. No card is recovered; the player draws normally. An opening Ace opens at rank 1. With the toggle off, an Ace follows normal rank-1 rules.
 
 Combo attack was named precision attack in v0.3; the saved toggle is migrated automatically. Its game mechanic is unchanged.
+
+v0.5 applies its two new defaults once to existing saved configurations while retaining the other settings. Subsequent selections are remembered.
 
 All variants are applied to both players, including the AI. The full set of toggles is recorded in exported fight logs.
 

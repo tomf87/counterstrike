@@ -1,4 +1,4 @@
-import {DEFAULTS,createGame,play,chooseAI,outcome,target,first,rank,shortCard,fullCard} from "./engine.mjs?v=0.4";
+import {DEFAULTS,createGame,play,chooseAI,outcome,target,first,rank,shortCard,fullCard} from "./engine.mjs?v=0.5";
 const $=id=>document.getElementById(id);
 const styles={casual:"Casual AI",tactical:"Tactical AI",aggressive:"Aggressive AI",expert:"Expert AI"};
 const descriptors={
@@ -10,7 +10,14 @@ const descriptors={
 const allowedFields={health:[10,15,20,25,30,40],handSize:[3,4,5,6,7],difficulty:["casual","tactical","aggressive","expert"],starter:["random","you","computer"],lower:["keep","restart"],combo:[true,false],suitBlock:[true,false],aceDodge:[true,false]};
 function loadSettings(){
   let saved={};
-  try{saved=JSON.parse(localStorage.getItem("counterstrike.settings.v1"))||{};}catch{}
+  try{
+    const current=localStorage.getItem("counterstrike.settings.v2");
+    if(current!==null)saved=JSON.parse(current)||{};
+    else{
+      // Adopt the new playtest defaults once while retaining other preferences.
+      saved={...(JSON.parse(localStorage.getItem("counterstrike.settings.v1"))||{}),lower:DEFAULTS.lower,aceDodge:DEFAULTS.aceDodge};
+    }
+  }catch{}
   // Preserve the optional rule selection from v0.3.
   if(typeof saved.combo!=="boolean"&&typeof saved.precision==="boolean")saved.combo=saved.precision;
   return Object.fromEntries(Object.entries(DEFAULTS).map(([k,v])=>[k,allowedFields[k].includes(saved[k])?saved[k]:v]));
@@ -23,7 +30,7 @@ function newFight(settings){
   $("status").classList.remove("combo-impact");
   document.querySelectorAll(".fighter").forEach(el=>el.classList.remove("takes-hit"));
   startedAt=new Date().toISOString();
-  try{localStorage.setItem("counterstrike.settings.v1",JSON.stringify(settings));}catch{}
+  try{localStorage.setItem("counterstrike.settings.v2",JSON.stringify(settings));}catch{}
   showGame();
 }
 function cardFace(c){
@@ -33,7 +40,7 @@ function actionText(o){
   if(o.type==="damage")return {label:"−"+o.damage+" HP",description:"take "+o.damage+" damage"};
   if(o.type==="block")return {label:"Block "+(o.damage?"−"+o.damage:"0")+" HP",description:"matching-suit block; take "+o.damage+" damage"};
   if(o.type==="combo")return {label:"Combo",description:"combo attack; deal 1 damage"};
-  if(o.type==="dodge")return {label:"Dodge",description:"dodge; take no damage and clear the row"};
+  if(o.type==="dodge")return {label:"Dodge",description:"dodge; take no damage and start a new row at 1"};
   if(o.type==="counter")return {label:"Counter",description:"counter and recover the first card"};
   if(o.type==="attack")return {label:"Attack",description:"increase the attack value"};
   return {label:"Open",description:"start a new exchange"};
@@ -43,10 +50,10 @@ function pastVerb(p,verb){return p===0?verb:verb+"s";}
 function description(e){
   const card=shortCard(e.card);
   if(e.type==="counter")return `${actor(e.player)} ${pastVerb(e.player,"counter")} with ${card}, ${pastVerb(e.player,"recover")} ${shortCard(e.recovered)} and ${pastVerb(e.player,"clear")} the row.`;
-  if(e.type==="dodge")return `${actor(e.player)} ${pastVerb(e.player,"dodge")} with ${card} and ${pastVerb(e.player,"clear")} the row without taking damage.`;
+  if(e.type==="dodge")return `${actor(e.player)} ${pastVerb(e.player,"dodge")} with ${card}, taking no damage and starting a new row at 1.`;
   if(e.type==="combo")return `${actor(e.player)} ${pastVerb(e.player,"land")} a combo attack with ${card}, dealing 1 damage.`;
-  if(e.type==="block")return `${actor(e.player)} ${pastVerb(e.player,"block")} with ${card} and ${pastVerb(e.player,"take")} ${e.damage} damage.`;
-  if(e.type==="damage")return `${actor(e.player)} ${pastVerb(e.player,"play")} ${card} and ${pastVerb(e.player,"take")} ${e.damage} damage.`;
+  if(e.type==="block")return `${actor(e.player)} ${pastVerb(e.player,"block")} with ${card} and ${pastVerb(e.player,"take")} ${e.damage} damage.`+(g.settings.lower==="restart"?" New row.":"");
+  if(e.type==="damage")return `${actor(e.player)} ${pastVerb(e.player,"play")} ${card} and ${pastVerb(e.player,"take")} ${e.damage} damage.`+(g.settings.lower==="restart"?" New row.":"");
   if(e.type==="open")return `${actor(e.player)} ${pastVerb(e.player,"open")} the exchange with ${card}.`;
   return `${actor(e.player)} ${pastVerb(e.player,"play")} ${card}, raising the attack to ${e.card.value}.`;
 }
@@ -88,7 +95,7 @@ function render(){
     requestAnimationFrame(()=>{$("sequence-window").scrollLeft=$("sequence-window").scrollWidth;});
   }
   $("hand-count").textContent="("+g.hands[0].length+")";
-  $("hand-instruction").textContent=finished?"Fight complete":yourTurn?(g.settings.aceDodge&&g.row.length&&g.hands[0].some(c=>c.value===1)?"Choose a card, or use an Ace to dodge.":"Choose a card to play"):"Wait for the computer";
+  $("hand-instruction").textContent=finished?"Fight complete":yourTurn?"Choose a card to play":"Wait for the computer";
   const cpuHand=$("cpu-hand");
   cpuHand.innerHTML='<span class="card-back" aria-hidden="true"></span>'.repeat(g.hands[1].length);
   cpuHand.setAttribute("aria-label",g.hands[1].length+" hidden cards");
@@ -96,8 +103,7 @@ function render(){
   $("hand").innerHTML=hand.map((c,i)=>{
     const o=outcome(g,c),a=actionText(o);
     const normal=`<button class="card-button" type="button" data-card="${c.id}" ${yourTurn?"":"disabled"} aria-label="Play ${fullCard(c)}: ${a.description}" title="${fullCard(c)} — ${a.description} (key ${i+1})">${cardFace(c)}<span class="card-action ${o.type}">${a.label}</span></button>`;
-    const dodge=outcome(g,c,"dodge")?`<button class="dodge-button" type="button" data-card="${c.id}:dodge" ${yourTurn?"":"disabled"} aria-label="Dodge with ${fullCard(c)}">Dodge</button>`:"";
-    return `<div class="hand-card">${normal}${dodge}</div>`;
+    return `<div class="hand-card">${normal}</div>`;
   }).join("");
   for(let p=0;p<2;p++){
     $("stat-a"+p).textContent=g.stats[p].attacks;$("stat-c"+p).textContent=g.stats[p].counters;$("stat-d"+p).textContent=g.stats[p].damage;$("stat-p"+p).textContent=g.stats[p].combo;$("stat-b"+p).textContent=g.stats[p].blocks;$("stat-e"+p).textContent=g.stats[p].dodges;
@@ -114,7 +120,7 @@ function render(){
   $("active-rules").innerHTML=active.length?active.map(([,label])=>`<span class="active-rule">${label}</span>`).join(""):'<span class="active-rule classic">No experimental rules</span>';
   $("fight-log").innerHTML=g.log.length?[...g.log].reverse().map(e=>{
     const type=({counter:"Counter",damage:"Take damage",open:"Opening attack",attack:"Attack",combo:"Combo attack",block:"Block",dodge:"Dodge"})[e.type];
-    const detail=e.type==="counter"?`Recovered ${shortCard(e.recovered)} · Row cleared`:e.type==="dodge"?"No damage · Row cleared":e.type==="combo"?`1 damage dealt · Attack now ${e.card.value}`:e.type==="block"?`${e.damage} damage taken · Attack now ${e.card.value}`:e.type==="damage"?`−${e.damage} HP · Attack now ${e.card.value}`:`Attack value ${e.card.value}`;
+    const detail=e.type==="counter"?`Recovered ${shortCard(e.recovered)} · Row cleared`:e.type==="dodge"?"No damage · New row at 1":e.type==="combo"?`1 damage dealt · Attack now ${e.card.value}`:e.type==="block"?`${e.damage} damage taken · Attack now ${e.card.value}`:e.type==="damage"?`−${e.damage} HP · Attack now ${e.card.value}`:`Attack value ${e.card.value}`;
     const colour=e.type==="damage"||e.type==="block"&&e.damage?"damage-text":e.type==="counter"||e.type==="dodge"?"counter-text":"";
     return `<div class="log-item"><span class="move-number">${e.move}</span><div class="log-main"><strong class="p${e.player}">${actor(e.player)}</strong> · ${shortCard(e.card)} <span>${type}</span><p class="${colour}">${detail}${e.recycled?" · Recycled middle cards":""}</p></div></div>`;
   }).join(""):`<p class="log-empty">Moves, counters and damage will appear here as you play.</p>`;
@@ -171,7 +177,7 @@ $("settings-form").addEventListener("submit",e=>{
   newFight(s);
 });
 $("export").addEventListener("click",()=>{
-  const report={game:"Counterstrike",version:"0.4",startedAt,exportedAt:new Date().toISOString(),settings:g.settings,firstPlayer:actor(g.starter),winner:g.winner===null?null:actor(g.winner),health:{you:g.hp[0],computer:g.hp[1]},moves:g.moves,longestSequence:g.longest,stats:{you:g.stats[0],computer:g.stats[1]},recycling:g.recycling,log:g.log};
+  const report={game:"Counterstrike",version:"0.5",startedAt,exportedAt:new Date().toISOString(),settings:g.settings,firstPlayer:actor(g.starter),winner:g.winner===null?null:actor(g.winner),health:{you:g.hp[0],computer:g.hp[1]},moves:g.moves,longestSequence:g.longest,stats:{you:g.stats[0],computer:g.stats[1]},recycling:g.recycling,log:g.log};
   const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
   const a=document.createElement("a");a.href=url;a.download="counterstrike-"+startedAt.replace(/[:.]/g,"-")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
 });

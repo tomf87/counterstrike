@@ -1,8 +1,8 @@
 // The live game and AI search use the same rule classifier.
-export function classify(settings, previous, previousSuit, value, suit, dodge=false) {
-  if(dodge) return settings.aceDodge && previous>0 && value===1
-    ? {type:"dodge",damage:0,damagesOpponent:false} : null;
+export function classify(settings, previous, previousSuit, value, suit) {
   if(!previous)return {type:"open",damage:0,damagesOpponent:false};
+  // Aces automatically dodge an existing attack, including another Ace.
+  if(settings.aceDodge && value===1)return {type:"dodge",damage:0,damagesOpponent:false};
   if(value===previous)return {type:"counter",damage:0,damagesOpponent:false};
   if(value>previous){
     if(settings.combo && value===previous+1)return {type:"combo",damage:1,damagesOpponent:true};

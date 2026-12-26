@@ -6,18 +6,18 @@
 <meta name="theme-color" content="#141324">
 <title>Counterstrike — Card combat</title>
 <meta name="description" content="Playtest a two-player card fighting game against a computer opponent.">
-<link rel="stylesheet" href="./style.css?v=0.4">
+<link rel="stylesheet" href="./style.css?v=0.5">
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brand-mark" aria-hidden="true">C</span><div><h1>COUNTERSTRIKE</h1><p>Card combat <span>·</span> Playtest 0.4</p></div></div>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">C</span><div><h1>COUNTERSTRIKE</h1><p>Card combat <span>·</span> Playtest 0.5</p></div></div>
   <div class="top-actions"><button class="secondary" id="rules-open">Rules</button><button class="primary" id="new-open" hidden>New fight</button></div>
 </header>
 <main id="setup-screen" class="setup-screen" aria-labelledby="settings-title">
   <div class="setup-heading">
     <div class="hero-art" aria-hidden="true"></div>
-    <img class="hero-fighter hero-player" src="./assets/player.png?v=0.4" alt="" aria-hidden="true">
-    <img class="hero-fighter hero-rival" src="./assets/rival.png?v=0.4" alt="" aria-hidden="true">
+    <img class="hero-fighter hero-player" src="./assets/player.png?v=0.5" alt="" aria-hidden="true">
+    <img class="hero-fighter hero-rival" src="./assets/rival.png?v=0.5" alt="" aria-hidden="true">
     <div class="hero-copy"><h2 id="settings-title" tabindex="-1">Configure your fight</h2><p>Choose your opponent, starting conditions and optional rules.</p></div>
   </div>
   <form id="settings-form">
@@ -31,12 +31,12 @@
           <label>First player<select id="starter"><option value="random" selected>Random</option><option value="you">You</option><option value="computer">Computer</option></select></label>
         </div>
         <p class="help-line" id="ai-description">Expert evaluates possible hidden hands and looks further ahead to plan its moves.</p>
-        <label>Lower card rule<select id="lower-rule"><option value="keep" selected>Keep it in the shared row (original)</option><option value="restart">Start a new row with the lower card (variant)</option></select></label>
-        <p class="help-line">Decide whether a lower card continues the current row or starts a new one.</p>
+        <label>Lower card rule<select id="lower-rule"><option value="restart" selected>Start a new row with the lower card (default)</option><option value="keep">Keep it in the shared row</option></select></label>
+        <p class="help-line">A lower card starts a new row by default, after any damage is applied.</p>
       </section>
       <section class="setup-panel" aria-labelledby="variants-title">
         <h3 id="variants-title">Experimental rules</h3>
-        <p class="setup-panel-intro">Enable any combination. Leave all off to play the original rules.</p>
+        <p class="setup-panel-intro">Enable any combination. Ace dodges are on by default.</p>
         <label class="rule-option">
           <span class="rule-option-icon combo" aria-hidden="true">+1</span>
           <span class="rule-option-text"><strong id="combo-label">Combo attacks</strong><span id="combo-desc">Play exactly one rank higher to deal 1 damage to your opponent. Opening cards are exempt.</span></span>
@@ -49,8 +49,8 @@
         </label>
         <label class="rule-option">
           <span class="rule-option-icon dodge" aria-hidden="true">A</span>
-          <span class="rule-option-text"><strong id="dodge-label">Ace dodges</strong><span id="dodge-desc">Use an Ace to avoid all damage and clear the row without recovering a card, or play it normally as a 1.</span></span>
-          <input type="checkbox" role="switch" id="ace-dodge" aria-labelledby="dodge-label" aria-describedby="dodge-desc">
+          <span class="rule-option-text"><strong id="dodge-label">Ace dodges</strong><span id="dodge-desc">An Ace automatically avoids damage and starts a new row at 1. No card is recovered.</span></span>
+          <input type="checkbox" role="switch" id="ace-dodge" checked aria-labelledby="dodge-label" aria-describedby="dodge-desc">
         </label>
       </section>
     </div>
@@ -64,14 +64,14 @@
   <section class="game" aria-label="Game">
     <div class="scoreboard">
       <section class="fighter you" aria-label="Your health">
-        <div class="fighter-portrait" aria-hidden="true"><img src="./assets/player.png?v=0.4" alt=""></div><div class="fighter-data">
+        <div class="fighter-portrait" aria-hidden="true"><img src="./assets/player.png?v=0.5" alt=""></div><div class="fighter-data">
         <div class="fighter-head"><span class="fighter-name">YOU</span><span class="fighter-turn" id="you-turn">YOUR TURN</span></div>
         <div class="hp-line"><span class="hp" id="player-hp">20</span><span class="hp-max" id="player-max">/ 20 HP</span></div>
         <div class="health-track" role="progressbar" aria-label="Your health" id="player-health"><div class="health-fill" id="player-bar"></div></div></div>
       </section>
       <div class="versus" aria-hidden="true">VS</div>
       <section class="fighter cpu" aria-label="Opponent health">
-        <div class="fighter-portrait" aria-hidden="true"><img src="./assets/rival.png?v=0.4" alt=""></div><div class="fighter-data">
+        <div class="fighter-portrait" aria-hidden="true"><img src="./assets/rival.png?v=0.5" alt=""></div><div class="fighter-data">
         <div class="fighter-head"><span class="fighter-name">COMPUTER</span><span class="fighter-turn" id="cpu-turn">THINKING</span></div>
         <div class="hp-line"><span class="hp" id="cpu-hp">20</span><span class="hp-max" id="cpu-max">/ 20 HP</span></div>
         <div class="health-track" role="progressbar" aria-label="Opponent health" id="cpu-health"><div class="health-fill" id="cpu-bar"></div></div></div>
@@ -114,7 +114,7 @@
       <div class="side-heading"><h2>Fight log</h2><button id="export" class="text-button">Export log</button></div>
       <div id="fight-log" class="fight-log" aria-label="Recent moves"></div>
     </section>
-    <section class="side-panel test-panel"><div class="side-heading"><h2>Playtest</h2></div><div class="test-row"><span>Starting health</span><strong id="setting-health">20</strong></div><div class="test-row"><span>Hand size</span><strong id="setting-hand">5</strong></div><div class="test-row"><span>Lower card</span><strong id="setting-lower">Stays in row</strong></div><div class="active-rules" id="active-rules"></div><button class="secondary wide" id="settings-open">Change settings</button></section>
+    <section class="side-panel test-panel"><div class="side-heading"><h2>Playtest</h2></div><div class="test-row"><span>Starting health</span><strong id="setting-health">20</strong></div><div class="test-row"><span>Hand size</span><strong id="setting-hand">5</strong></div><div class="test-row"><span>Lower card</span><strong id="setting-lower">New row</strong></div><div class="active-rules" id="active-rules"></div><button class="secondary wide" id="settings-open">Change settings</button></section>
   </aside>
 </main>
 
@@ -124,18 +124,18 @@
   <div class="rules-list">
     <div><span class="rule-icon attack">↑</span><div><h3>Higher — attack</h3><p>Increase the attack value. No damage is dealt unless the combo rule is enabled and you increase by exactly one.</p></div></div>
     <div><span class="rule-icon counter">=</span><div><h3>Equal — counter</h3><p>Return the first card in the shared row to your hand, regardless of who played it. Discard every other card in the row. Your opponent opens the next exchange.</p></div></div>
-    <div><span class="rule-icon damage">↓</span><div><h3>Lower — take damage</h3><p>Lose health equal to the difference. Your card becomes the new attack value and stays in the row, unless you have enabled the optional restart rule.</p></div></div>
+    <div><span class="rule-icon damage">↓</span><div><h3>Lower — take damage</h3><p>Lose health equal to the difference. By default, discard the previous row and start a new one with your card. The keep-row option leaves the previous cards in place.</p></div></div>
   </div>
   <h3>Experimental rules</h3>
   <div class="rules-list">
     <div><span class="rule-icon combo">+1</span><div><h3>Combo attack</h3><p>Play exactly one value higher than the current attack to deal one damage to the opponent. The opening card of an exchange is not a combo attack.</p></div></div>
-    <div><span class="rule-icon block">♠</span><div><h3>Matching-suit block</h3><p>When playing a lower card with the same suit as the preceding card, reduce the difference by two, to a minimum of zero. The card becomes the new attack value.</p></div></div>
-    <div><span class="rule-icon dodge">A</span><div><h3>Ace dodge</h3><p>Choose Dodge on an Ace to take no damage and clear the entire row, including the Ace. Draw normally; no card is recovered. Your opponent opens the next exchange. You can still play the Ace as a normal 1.</p></div></div>
+    <div><span class="rule-icon block">♠</span><div><h3>Matching-suit block</h3><p>When playing a lower card with the same suit as the preceding card, reduce the difference by two, to a minimum of zero. The card becomes the new attack value and follows the selected lower card rule.</p></div></div>
+    <div><span class="rule-icon dodge">A</span><div><h3>Ace dodge</h3><p>Playing an Ace against any existing attack automatically avoids all damage. Discard the previous row, keep the Ace as the first card of a new row (value 1), and draw normally. No card is recovered. Your opponent responds to the Ace. An opening Ace simply starts the row at 1. If Ace dodges are switched off, Aces follow the normal rank-1 rules.</p></div></div>
   </div>
   <p>Draw back to your chosen hand size after every turn. A recovered card replaces the normal draw. When the deck runs out, shuffle the discard pile. If both are empty, recycle the middle of the row, preserving its first and last cards.</p>
   <p class="help-line">The computer estimates possible hidden hands and searches future exchanges. It sees only its cards and public information, not your hand or the order of the remaining deck.</p>
   <div class="dialog-actions"><button class="primary" data-close="rules-dialog">Close rules</button></div>
 </dialog>
-<script type="module" src="./app.mjs?v=0.4"></script>
+<script type="module" src="./app.mjs?v=0.5"></script>
 </body>
 </html>

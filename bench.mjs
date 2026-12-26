@@ -27,7 +27,7 @@ for(const [name,policy] of Object.entries(policies)){
  let wins=0,totalMoves=0,margin=0,maxMs=0,totalMs=0,decisions=0;
  for(let i=0;i<n;i++){
   const side=i%2,gameRng=seeded(1000+Math.floor(i/2)*9731),searchRng=seeded(100000+i*571),policyRng=seeded(300000+i*547);
-  const g=createGame({starter:i%4<2?"you":"computer",difficulty:"expert"},gameRng);
+  const g=createGame({starter:i%4<2?"you":"computer",difficulty:"expert",lower:"keep",combo:false,suitBlock:false,aceDodge:false},gameRng);
   for(let t=0;t<400&&g.winner===null;t++){
    const view=asAI(g,g.turn,style);
    let id;
