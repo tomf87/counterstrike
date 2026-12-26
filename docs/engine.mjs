@@ -1,12 +1,12 @@
-import {chooseSearchAI} from "./ai.mjs?v=0.3";
-import {classify} from "./rules.mjs?v=0.3";
+import {chooseSearchAI} from "./ai.mjs?v=0.4";
+import {classify} from "./rules.mjs?v=0.4";
 export const SUITS = [
   { name: "spades", symbol: "♠", colour: "black" },
   { name: "hearts", symbol: "♥", colour: "red" },
   { name: "clubs", symbol: "♣", colour: "black" },
   { name: "diamonds", symbol: "♦", colour: "red" }
 ];
-export const DEFAULTS = { health: 20, handSize: 5, difficulty: "expert", starter: "random", lower: "keep", precision:false, suitBlock:false, aceDodge:false };
+export const DEFAULTS = { health: 20, handSize: 5, difficulty: "expert", starter: "random", lower: "keep", combo:false, suitBlock:false, aceDodge:false };
 export const rank = c => ({1:"A",11:"J",12:"Q",13:"K"}[c.value] || String(c.value));
 export const shortCard = c => rank(c) + c.symbol;
 export const fullCard = c => ({1:"Ace",11:"Jack",12:"Queen",13:"King"}[c.value] || c.value) + " of " + c.suit;
@@ -24,7 +24,7 @@ export function createGame(settings={},rng=Math.random) {
   const hands=[deck.splice(0,o.handSize),deck.splice(0,o.handSize)];
   const turn=o.starter==="you"?0:o.starter==="computer"?1:Math.floor(rng()*2);
   return { settings:o, stock:deck, discard:[], row:[], hands, hp:[o.health,o.health], turn, starter:turn,
-    winner:null, moves:0, longest:0, log:[], recycling:0, stats:[0,1].map(()=>({attacks:0,counters:0,precision:0,blocks:0,dodges:0,damage:0})) };
+    winner:null, moves:0, longest:0, log:[], recycling:0, stats:[0,1].map(()=>({attacks:0,counters:0,combo:0,blocks:0,dodges:0,damage:0})) };
 }
 export const target = g => g.row.at(-1)?.card.value ?? 0;
 export const first = g => g.row[0]?.card ?? null;
@@ -83,7 +83,7 @@ export function play(g,who,cardId,rng=Math.random) {
     }
   }else{
     g.stats[who].attacks++;
-    if(result.type==="precision"){g.stats[who].precision++;damagedPlayer=1-who;}
+    if(result.type==="combo"){g.stats[who].combo++;damagedPlayer=1-who;}
   }
   if(damagedPlayer!==null){
     g.hp[damagedPlayer]=Math.max(0,g.hp[damagedPlayer]-result.damage);
@@ -140,7 +140,7 @@ export function chooseLegacyAI(g,rng=Math.random) {
 
 export function chooseAI(g,rng=Math.random) {
   if(g.settings.difficulty==="casual"){
-    if(!g.settings.precision&&!g.settings.suitBlock&&!g.settings.aceDodge)return chooseLegacyAI(g,rng);
+    if(!g.settings.combo&&!g.settings.suitBlock&&!g.settings.aceDodge)return chooseLegacyAI(g,rng);
     const choices=legalMoves(g,1);
     const safe=choices.filter(id=>{
       const [cardId,mode]=id.split(":");

@@ -5,7 +5,7 @@ export function classify(settings, previous, previousSuit, value, suit, dodge=fa
   if(!previous)return {type:"open",damage:0,damagesOpponent:false};
   if(value===previous)return {type:"counter",damage:0,damagesOpponent:false};
   if(value>previous){
-    if(settings.precision && value===previous+1)return {type:"precision",damage:1,damagesOpponent:true};
+    if(settings.combo && value===previous+1)return {type:"combo",damage:1,damagesOpponent:true};
     return {type:"attack",damage:0,damagesOpponent:false};
   }
   const difference=previous-value;

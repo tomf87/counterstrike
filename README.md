@@ -17,7 +17,9 @@ Run node test.mjs to test the rules and simulate games. No dependencies are requ
 ## Files
 
 - docs/index.html: game screen
-- docs/style.css: responsive styling
+- docs/style.css: responsive arcade styling
+- docs/assets/: original pixel-art fighters, arena and pixel display typeface
+- tools/make-art.py: reproducible source for the original art and typeface (requires Pillow and fontTools)
 - docs/app.mjs: interface and game controls
 - docs/engine.mjs: game rules and computer opponent
 - docs/ai.mjs: sampled hidden-hand search and multi-turn planning
@@ -25,13 +27,15 @@ Run node test.mjs to test the rules and simulate games. No dependencies are requ
 - test.mjs: rules and simulation tests
 - bench.mjs: seeded AI comparison against baseline strategies
 
-## Optional rules (v0.3)
+## Optional rules (v0.4)
 
 Every session starts with the configuration screen. Toggle individual rules, or leave all off for the original game:
 
-- Precision attacks: exactly one rank higher than a non-empty row deals 1 damage to the opponent.
+- Combo attacks: exactly one rank higher than a non-empty row deals 1 damage to the opponent.
 - Matching-suit blocks: lower card of the same suit reduces damage taken by 2, minimum 0.
 - Ace dodges: optionally clear the row with an Ace, taking no damage and recovering no card. Aces may still be played as rank 1.
+
+Combo attack was named precision attack in v0.3; the saved toggle is migrated automatically. Its game mechanic is unchanged.
 
 All variants are applied to both players, including the AI. The full set of toggles is recorded in exported fight logs.
 

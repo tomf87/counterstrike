@@ -58,12 +58,12 @@ console.log('AI avoids immediately lethal moves whenever a safe alternative exis
 
 // Explicit edge cases for all three experimental rules.
 const scenario=(settings,a,b)=>{const h=createGame({starter:'you',...settings});put(h,0,a);play(h,0,a);put(h,1,b);return h;};
-let h=scenario({precision:true},'clubs-6','hearts-7');
-let r=play(h,1,'hearts-7');assert.equal(r.type,'precision');assert.equal(r.damage,1);assert.equal(r.damagedPlayer,0);assert.deepEqual(h.hp,[19,20]);assert.equal(h.stats[1].precision,1);check(h);
-h=scenario({precision:true},'clubs-6','hearts-7');h.hp[0]=1;
+let h=scenario({combo:true},'clubs-6','hearts-7');
+let r=play(h,1,'hearts-7');assert.equal(r.type,'combo');assert.equal(r.damage,1);assert.equal(r.damagedPlayer,0);assert.deepEqual(h.hp,[19,20]);assert.equal(h.stats[1].combo,1);check(h);
+h=scenario({combo:true},'clubs-6','hearts-7');h.hp[0]=1;
 r=play(h,1,'hearts-7');assert.equal(h.winner,1);assert.equal(h.hp[0],0);check(h);
-h=scenario({precision:false},'clubs-6','hearts-7');r=play(h,1,'hearts-7');assert.equal(r.type,'attack');assert.deepEqual(h.hp,[20,20]);
-h=createGame({starter:'you',precision:true});put(h,0,'clubs-1');r=play(h,0,'clubs-1');assert.equal(r.type,'open');assert.deepEqual(h.hp,[20,20]);check(h);
+h=scenario({combo:false},'clubs-6','hearts-7');r=play(h,1,'hearts-7');assert.equal(r.type,'attack');assert.deepEqual(h.hp,[20,20]);
+h=createGame({starter:'you',combo:true});put(h,0,'clubs-1');r=play(h,0,'clubs-1');assert.equal(r.type,'open');assert.deepEqual(h.hp,[20,20]);check(h);
 h=scenario({suitBlock:true},'hearts-12','hearts-8');r=play(h,1,'hearts-8');assert.equal(r.type,'block');assert.equal(r.damage,2);assert.equal(h.hp[1],18);assert.equal(h.row.length,2);assert.equal(h.stats[1].blocks,1);check(h);
 h=scenario({suitBlock:true},'hearts-12','hearts-11');r=play(h,1,'hearts-11');assert.equal(r.damage,0);assert.equal(h.hp[1],20);check(h);
 h=scenario({suitBlock:true},'hearts-12','clubs-8');r=play(h,1,'clubs-8');assert.equal(r.type,'damage');assert.equal(r.damage,4);check(h);
@@ -83,13 +83,13 @@ for(const id of ['hearts-1','clubs-2','spades-3']){
   else h.hands[1].push(h.stock.splice(index,1)[0]);
 }
 h.hp[1]=1;assert.equal(chooseAI(h,seeded(17)),'hearts-1:dodge');check(h);
-h=scenario({precision:true},'spades-7','hearts-8');h.hp[0]=1;const lethal=chooseAI(h,seeded(29));assert.equal(outcome(h,h.hands[1].find(c=>c.id===lethal)).type,'precision');check(h);
-console.log('Validated precision damage and knockout, matching-suit reduction and zero-damage blocks, Ace normal/counter/dodge choices, and AI tactical use.');
-let variantGames=0,counts={precision:0,block:0,dodge:0};
+h=scenario({combo:true},'spades-7','hearts-8');h.hp[0]=1;const lethal=chooseAI(h,seeded(29));assert.equal(outcome(h,h.hands[1].find(c=>c.id===lethal)).type,'combo');check(h);
+console.log('Validated combo damage and knockout, matching-suit reduction and zero-damage blocks, Ace normal/counter/dodge choices, and AI tactical use.');
+let variantGames=0,counts={combo:0,block:0,dodge:0};
 for(let mask=0;mask<8;mask++){
   for(let i=0;i<24;i++){
     const difficulty=['casual','tactical','aggressive','expert'][i%4];
-    const game=createGame({difficulty,health:[10,20,30][i%3],handSize:3+(i%5),lower:i%2?'keep':'restart',precision:!!(mask&1),suitBlock:!!(mask&2),aceDodge:!!(mask&4)},seeded(mask*500+i+7));
+    const game=createGame({difficulty,health:[10,20,30][i%3],handSize:3+(i%5),lower:i%2?'keep':'restart',combo:!!(mask&1),suitBlock:!!(mask&2),aceDodge:!!(mask&4)},seeded(mask*500+i+7));
     const rng=seeded(1000+mask*31+i);
     for(let t=0;t<900&&game.winner===null;t++){
       const moves=legalMoves(game,game.turn);
@@ -97,7 +97,7 @@ for(let mask=0;mask<8;mask++){
       assert(moves.includes(id),"AI must choose a legal move");
       const event=play(game,game.turn,id,rng);assert(event);check(game);
       if(event.type in counts)counts[event.type]++;
-      if(event.type==="precision")assert(game.settings.precision);
+      if(event.type==="combo")assert(game.settings.combo);
       if(event.type==="block")assert(game.settings.suitBlock);
       if(event.type==="dodge")assert(game.settings.aceDodge);
     }

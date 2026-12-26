@@ -1,6 +1,6 @@
 // Imperfect-information search over complete cards, preserving suits when the
 // blocking rule is active. The live human hand and stock order are never read.
-import {classify} from "./rules.mjs?v=0.3";
+import {classify} from "./rules.mjs?v=0.4";
 const SUITS=["spades","hearts","clubs","diamonds"];
 const DECK=Array.from({length:52},(_,i)=>i);
 const rank=c=>c%13+1;
@@ -73,7 +73,7 @@ function move(s,a){
     s.hp[p]=Math.max(0,s.hp[p]-o.damage);
     if(s.settings.lower==="restart"){s.discard.push(...s.row.slice(0,-1));s.row=[c];}
     if(s.hp[p]===0){s.winner=1-p;return s;}
-  }else if(o.type==="precision"){
+  }else if(o.type==="combo"){
     s.hp[1-p]=Math.max(0,s.hp[1-p]-1);
     if(s.hp[1-p]===0){s.winner=p;return s;}
   }
@@ -104,17 +104,17 @@ function evaluate(s){
   if(s.winner!==null)return s.winner===1?1:-1;
   const p=s.turn,q=1-p,a=maxRank(s.hands[p]),b=maxRank(s.hands[q]),prev=s.row.at(-1);
   const t=prev===undefined?0:rank(prev),sign=p===1?1:-1;
-  let forced=0,precisionAvailable=false,canCounter=false;
+  let forced=0,comboAvailable=false,canCounter=false;
   if(t){
     forced=Infinity;
     for(const c of s.hands[p]){
       const o=result(s,c);
-      if(o.type==="precision")precisionAvailable=true;
+      if(o.type==="combo")comboAvailable=true;
       if(o.type==="counter")canCounter=true;
       forced=Math.min(forced,o.damagesOpponent?0:o.damage);
       if(s.settings.aceDodge&&rank(c)===1)forced=0;
     }
-    if(precisionAvailable&&s.hp[q]===1)return sign*.991;
+    if(comboAvailable&&s.hp[q]===1)return sign*.991;
     if(forced>=s.hp[p])return -sign*.985;
   }
   const hpDelta=s.hp[1]-s.hp[0];
@@ -122,7 +122,7 @@ function evaluate(s){
   let tempo=-forced*.85;
   if(a>0)tempo+=Math.max(0,a-b)*(t===0?.67:.40);
   if(canCounter)tempo+=Math.max(-.4,(rank(s.row[0])-t)*.10+.20);
-  if(precisionAvailable)tempo+=.65;
+  if(comboAvailable)tempo+=.65;
   const scale=5.2+Math.min(s.hp[0],s.hp[1])*.14;
   return Math.tanh((hpDelta+reserveDelta+sign*tempo)/scale);
 }
@@ -130,9 +130,9 @@ function ordered(s){
   const moves=actionsFor(s.hands[s.turn],s.row,s.settings);
   const priority=a=>{
     const o=result(s,a),v=rank(base(a));
-    if(o.type==="precision"&&s.hp[1-s.turn]===1)return 80;
+    if(o.type==="combo"&&s.hp[1-s.turn]===1)return 80;
     if(o.type==="counter")return 45;
-    if(o.type==="precision")return 38+v/2;
+    if(o.type==="combo")return 38+v/2;
     if(o.type==="dodge")return 30;
     if(o.type==="attack"||o.type==="open")return 20+v/2;
     return 14-o.damage;
@@ -179,7 +179,7 @@ export function chooseSearchAI(g,rng=Math.random,options={}){
   let best=-Infinity,chosen=actions[0];
   for(let i=0;i<actions.length;i++){
     const a=actions[i],o=result(view,a);let score=scores[i]/totalWeight;
-    if(style==="aggressive"&&["attack","open","precision"].includes(o.type))score+=rank(base(a))*.002;
+    if(style==="aggressive"&&["attack","open","combo"].includes(o.type))score+=rank(base(a))*.002;
     if(score>best){best=score;chosen=a;}
   }
   return token(chosen);
