@@ -6,14 +6,56 @@
 <meta name="theme-color" content="#161a1b">
 <title>Counterstrike — Card combat</title>
 <meta name="description" content="Playtest a two-player card fighting game against a computer opponent.">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=0.3">
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brand-mark" aria-hidden="true">C<span>⚡</span></span><div><h1>COUNTERSTRIKE</h1><p>Card combat <span>·</span> Playtest 0.2</p></div></div>
-  <div class="top-actions"><button class="secondary" id="rules-open">Rules</button><button class="primary" id="new-open">New fight</button></div>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">C<span>⚡</span></span><div><h1>COUNTERSTRIKE</h1><p>Card combat <span>·</span> Playtest 0.3</p></div></div>
+  <div class="top-actions"><button class="secondary" id="rules-open">Rules</button><button class="primary" id="new-open" hidden>New fight</button></div>
 </header>
-<main class="game-layout">
+<main id="setup-screen" class="setup-screen" aria-labelledby="settings-title">
+  <div class="setup-heading"><h2 id="settings-title" tabindex="-1">Configure your fight</h2><p>Choose your opponent, starting conditions and optional rules.</p></div>
+  <form id="settings-form">
+    <div class="setup-grid">
+      <section class="setup-panel" aria-labelledby="fight-settings-title">
+        <h3 id="fight-settings-title">Fight settings</h3>
+        <div class="form-grid">
+          <label>Starting health<select id="starting-health"><option>10</option><option>15</option><option selected>20</option><option>25</option><option>30</option><option>40</option></select></label>
+          <label>Cards in hand<select id="hand-size"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option></select></label>
+          <label>Computer opponent<select id="difficulty"><option value="casual">Casual</option><option value="tactical">Tactical</option><option value="aggressive">Aggressive</option><option value="expert" selected>Expert</option></select></label>
+          <label>First player<select id="starter"><option value="random" selected>Random</option><option value="you">You</option><option value="computer">Computer</option></select></label>
+        </div>
+        <p class="help-line" id="ai-description">Expert evaluates possible hidden hands and looks further ahead to plan its moves.</p>
+        <label>Lower card rule<select id="lower-rule"><option value="keep" selected>Keep it in the shared row (original)</option><option value="restart">Start a new row with the lower card (variant)</option></select></label>
+        <p class="help-line">Decide whether a lower card continues the current row or starts a new one.</p>
+      </section>
+      <section class="setup-panel" aria-labelledby="variants-title">
+        <h3 id="variants-title">Experimental rules</h3>
+        <p class="setup-panel-intro">Enable any combination. Leave all off to play the original rules.</p>
+        <label class="rule-option">
+          <span class="rule-option-icon precision" aria-hidden="true">+1</span>
+          <span class="rule-option-text"><strong id="precision-label">Precision attacks</strong><span id="precision-desc">Play exactly one rank higher to deal 1 damage to your opponent. Opening cards are exempt.</span></span>
+          <input type="checkbox" role="switch" id="precision" aria-labelledby="precision-label" aria-describedby="precision-desc">
+        </label>
+        <label class="rule-option">
+          <span class="rule-option-icon block" aria-hidden="true">♠</span>
+          <span class="rule-option-text"><strong id="block-label">Matching-suit blocks</strong><span id="block-desc">Play a lower card of the same suit to reduce damage taken by 2, to a minimum of zero.</span></span>
+          <input type="checkbox" role="switch" id="suit-block" aria-labelledby="block-label" aria-describedby="block-desc">
+        </label>
+        <label class="rule-option">
+          <span class="rule-option-icon dodge" aria-hidden="true">A</span>
+          <span class="rule-option-text"><strong id="dodge-label">Ace dodges</strong><span id="dodge-desc">Use an Ace to avoid all damage and clear the row without recovering a card, or play it normally as a 1.</span></span>
+          <input type="checkbox" role="switch" id="ace-dodge" aria-labelledby="dodge-label" aria-describedby="dodge-desc">
+        </label>
+      </section>
+    </div>
+    <div class="setup-actions">
+      <button type="button" class="text-button" id="defaults">Reset to defaults</button>
+      <div class="setup-start-actions"><button type="button" class="secondary" id="resume" hidden>Resume fight</button><button class="primary start-button" type="submit">Start fight</button></div>
+    </div>
+  </form>
+</main>
+<main class="game-layout" id="game-screen" hidden>
   <section class="game" aria-label="Game">
     <div class="scoreboard">
       <section class="fighter you" aria-label="Your health">
@@ -29,8 +71,8 @@
       </section>
     </div>
     <div class="game-status" id="status" role="status" aria-live="polite" aria-atomic="true">
-      <div class="status-main"><span class="status-indicator" aria-hidden="true"></span><div><h2 id="turn-title">Your turn</h2><p id="status-text">Play any card to open the exchange.</p></div></div>
-      <button id="rematch" class="primary" hidden>Rematch</button>
+      <div class="status-main"><span class="status-indicator" aria-hidden="true"></span><div><h2 id="turn-title" tabindex="-1">Your turn</h2><p id="status-text">Play any card to open the exchange.</p></div></div>
+      <button id="rematch" class="primary" hidden>Next fight</button>
     </div>
     <section class="table-surface" aria-labelledby="row-title">
       <div class="table-header">
@@ -46,7 +88,7 @@
     <section class="hand-panel" aria-labelledby="hand-title">
       <div class="hand-header"><div><h2 id="hand-title">Your hand <span id="hand-count" class="muted-count">(5)</span></h2><p id="hand-instruction">Choose a card to play</p></div><div class="opponent-hand"><span>Opponent's hand</span><div id="cpu-hand" class="mini-hand" aria-label="5 hidden cards"></div></div></div>
       <div id="hand" class="hand" aria-label="Cards in your hand"></div>
-      <div class="legend"><span><i class="dot attack-dot"></i> Attack</span><span><i class="dot counter-dot"></i> Counter</span><span><i class="dot damage-dot"></i> Take damage</span></div>
+      <div class="legend"><span><i class="dot attack-dot"></i> Attack</span><span><i class="dot counter-dot"></i> Counter</span><span><i class="dot damage-dot"></i> Take damage</span><span id="legend-precision" hidden><i class="dot precision-dot"></i> Precision: 1 damage</span><span id="legend-block" hidden><i class="dot block-dot"></i> Block</span><span id="legend-dodge" hidden><i class="dot dodge-dot"></i> Dodge</span></div>
     </section>
   </section>
   <aside class="sidebar" aria-label="Playtest information">
@@ -55,6 +97,9 @@
       <div class="stat-row header-row"><span></span><span>You</span><span>CPU</span></div>
       <div class="stat-row"><span>Attacks</span><strong id="stat-a0">0</strong><strong id="stat-a1">0</strong></div>
       <div class="stat-row"><span>Counters</span><strong id="stat-c0">0</strong><strong id="stat-c1">0</strong></div>
+      <div class="stat-row" id="stat-precision-row" hidden><span>Precision attacks</span><strong id="stat-p0">0</strong><strong id="stat-p1">0</strong></div>
+      <div class="stat-row" id="stat-block-row" hidden><span>Blocks</span><strong id="stat-b0">0</strong><strong id="stat-b1">0</strong></div>
+      <div class="stat-row" id="stat-dodge-row" hidden><span>Dodges</span><strong id="stat-e0">0</strong><strong id="stat-e1">0</strong></div>
       <div class="stat-row"><span>Damage dealt</span><strong id="stat-d0">0</strong><strong id="stat-d1">0</strong></div>
       <div class="stat-summary"><span>Moves <strong id="stat-moves">0</strong></span><span>Longest chain <strong id="stat-longest">0</strong></span></div>
     </section>
@@ -62,37 +107,28 @@
       <div class="side-heading"><h2>Fight log</h2><button id="export" class="text-button">Export log</button></div>
       <div id="fight-log" class="fight-log" aria-label="Recent moves"></div>
     </section>
-    <section class="side-panel test-panel"><div class="side-heading"><h2>Playtest</h2></div><div class="test-row"><span>Starting health</span><strong id="setting-health">20</strong></div><div class="test-row"><span>Hand size</span><strong id="setting-hand">5</strong></div><div class="test-row"><span>Lower card</span><strong id="setting-lower">Stays in row</strong></div><button class="secondary wide" id="settings-open">Change settings</button></section>
+    <section class="side-panel test-panel"><div class="side-heading"><h2>Playtest</h2></div><div class="test-row"><span>Starting health</span><strong id="setting-health">20</strong></div><div class="test-row"><span>Hand size</span><strong id="setting-hand">5</strong></div><div class="test-row"><span>Lower card</span><strong id="setting-lower">Stays in row</strong></div><div class="active-rules" id="active-rules"></div><button class="secondary wide" id="settings-open">Change settings</button></section>
   </aside>
 </main>
 
-<dialog id="settings-dialog" aria-labelledby="settings-title">
-  <form id="settings-form">
-    <div class="dialog-head"><div><h2 id="settings-title">New fight</h2><p>Adjust the rules before starting another playtest.</p></div><button type="button" class="close-button" data-close="settings-dialog" aria-label="Close">×</button></div>
-    <div class="form-grid">
-      <label>Starting health<select id="starting-health"><option>10</option><option>15</option><option selected>20</option><option>25</option><option>30</option><option>40</option></select></label>
-      <label>Cards in hand<select id="hand-size"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option></select></label>
-      <label>Computer opponent<select id="difficulty"><option value="casual">Casual</option><option value="tactical">Tactical</option><option value="aggressive">Aggressive</option><option value="expert" selected>Expert</option></select></label>
-      <label>First player<select id="starter"><option value="random" selected>Random</option><option value="you">You</option><option value="computer">Computer</option></select></label>
-    </div>
-    <p class="help-line" id="ai-description">Expert evaluates more potential hidden hands and looks further ahead to plan its moves.</p>
-    <label>Lower card rule<select id="lower-rule"><option value="keep" selected>Keep it in the shared row (original)</option><option value="restart">Start a new row with the lower card (variant)</option></select></label>
-    <p class="help-line">Both options cause damage. Only a successful counter resets the attack value to zero.</p>
-    <div class="dialog-actions"><button type="button" class="secondary" data-close="settings-dialog">Cancel</button><button class="primary" type="submit">Start fight</button></div>
-  </form>
-</dialog>
 <dialog id="rules-dialog" aria-labelledby="rules-title">
   <div class="dialog-head"><div><h2 id="rules-title">How to play</h2><p>Reduce the computer's health to zero.</p></div><button class="close-button" data-close="rules-dialog" aria-label="Close">×</button></div>
-  <p>Both players take turns adding one card to a single shared row. An opening card can be any value. Aces are 1, Jacks 11, Queens 12 and Kings 13. Suits do not matter.</p>
+  <p>Both players take turns adding one card to a single shared row. An opening card can be any value. Aces are 1, Jacks 11, Queens 12 and Kings 13. Suits matter only when matching-suit blocks are enabled.</p>
   <div class="rules-list">
-    <div><span class="rule-icon attack">↑</span><div><h3>Higher — attack</h3><p>Increase the attack value. No damage is dealt.</p></div></div>
+    <div><span class="rule-icon attack">↑</span><div><h3>Higher — attack</h3><p>Increase the attack value. No damage is dealt unless the precision rule is enabled and you increase by exactly one.</p></div></div>
     <div><span class="rule-icon counter">=</span><div><h3>Equal — counter</h3><p>Return the first card in the shared row to your hand, regardless of who played it. Discard every other card in the row. Your opponent opens the next exchange.</p></div></div>
     <div><span class="rule-icon damage">↓</span><div><h3>Lower — take damage</h3><p>Lose health equal to the difference. Your card becomes the new attack value and stays in the row, unless you have enabled the optional restart rule.</p></div></div>
   </div>
+  <h3>Experimental rules</h3>
+  <div class="rules-list">
+    <div><span class="rule-icon precision">+1</span><div><h3>Precision attack</h3><p>Play exactly one value higher than the current attack to deal one damage to the opponent. An opening Ace is not a precision attack.</p></div></div>
+    <div><span class="rule-icon block">♠</span><div><h3>Matching-suit block</h3><p>When playing a lower card with the same suit as the preceding card, reduce the difference by two, to a minimum of zero. The card becomes the new attack value.</p></div></div>
+    <div><span class="rule-icon dodge">A</span><div><h3>Ace dodge</h3><p>Choose Dodge on an Ace to take no damage and clear the entire row, including the Ace. Draw normally; no card is recovered. Your opponent opens the next exchange. You can still play the Ace as a normal 1.</p></div></div>
+  </div>
   <p>Draw back to your chosen hand size after every turn. A recovered card replaces the normal draw. When the deck runs out, shuffle the discard pile. If both are empty, recycle the middle of the row, preserving its first and last cards.</p>
   <p class="help-line">The computer estimates possible hidden hands and searches future exchanges. It sees only its cards and public information, not your hand or the order of the remaining deck.</p>
-  <div class="dialog-actions"><button class="primary" data-close="rules-dialog">Back to fight</button></div>
+  <div class="dialog-actions"><button class="primary" data-close="rules-dialog">Close rules</button></div>
 </dialog>
-<script type="module" src="./app.mjs?v=0.2"></script>
+<script type="module" src="./app.mjs?v=0.3"></script>
 </body>
 </html>

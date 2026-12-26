@@ -17,3 +17,40 @@ dialog{color:var(--text);background:#242c2c;border:1px solid #546662;border-radi
 .card-centre b{font-weight:750;font-size:2.2rem;letter-spacing:-.07em}.card-centre>span{font:1.55rem/1 Georgia,"Times New Roman",serif}
 .sequence-entry .card-centre b{font-size:1.9rem}.sequence-entry .card-centre>span{font-size:1.4rem}
 @media(max-width:480px){.card-centre b,.sequence-entry .card-centre b{font-size:1.55rem}.card-centre>span,.sequence-entry .card-centre>span{font-size:1.1rem}.card-centre{gap:2px}.brand h1{font-size:clamp(.92rem,4.5vw,1.07rem)}.topbar{flex-wrap:wrap}.hand .playing-card{width:clamp(53px,15.6vw,75px)}}
+/* Standalone configuration screen; don't reveal the board until Start fight. */
+[hidden]{display:none!important}
+.setup-screen{max-width:1020px;margin:0 auto;padding:18px 28px 36px}
+.setup-heading{margin:6px 0 24px}
+.setup-heading h2{font-size:clamp(1.65rem,3vw,2.15rem);font-weight:800;letter-spacing:-.035em}
+.setup-heading p{margin-top:8px;color:var(--muted);line-height:1.5}
+.setup-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:stretch}
+.setup-panel{padding:22px;background:#202728;border:1px solid #41504f;border-radius:12px;min-width:0}
+.setup-panel h3{font-size:1.16rem;margin-bottom:16px}
+.setup-panel .form-grid{margin-top:0}
+.setup-panel .help-line:last-child{margin-bottom:0}
+.setup-panel-intro{font-size:.91rem;color:#bcc9c4;line-height:1.45;margin:-5px 0 17px}
+.rule-option{display:grid;grid-template-columns:40px minmax(0,1fr) 46px;align-items:center;gap:12px;border:1px solid #425453;background:#25302f;border-radius:8px;margin:10px 0 0;padding:13px;cursor:pointer;transition:border .15s,background .15s}
+.rule-option:has(input:checked){border-color:#76bdab;background:#293e37}
+.rule-option:focus-within{outline:2px solid var(--amber);outline-offset:2px}
+.rule-option input{appearance:none;width:44px;height:26px;border-radius:99px;padding:0;margin:0;border:1px solid #74827e;background:#485552;position:relative;cursor:pointer;flex-shrink:0}
+.rule-option input:before{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#e0e8e3;transition:transform .15s}
+.rule-option input:checked{background:#54af96;border-color:#82d4bf}.rule-option input:checked:before{transform:translateX(18px);background:#152e26}
+.rule-option input:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+.rule-option-text{display:flex;flex-direction:column;gap:5px;font-weight:400;line-height:1.4}
+.rule-option-text strong{font-size:.96rem;color:var(--text);font-weight:730}
+.rule-option-text>span{font-size:.83rem;color:#c0ccc7}
+.rule-option-icon{width:38px;height:40px;display:grid;place-items:center;border:1px solid;border-radius:6px;font-size:1.15rem;font-weight:800}
+.setup-actions{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:20px}
+.setup-start-actions{display:flex;gap:10px}.start-button{min-width:156px;min-height:48px;font-size:1rem}
+.precision,.rule-icon.precision,.card-action.precision{background:#59462d;border-color:#997348;color:#f4cd87}
+.block,.rule-icon.block,.card-action.block{background:#294848;border-color:#4a857d;color:#a2ebde}
+.dodge,.rule-icon.dodge,.card-action.dodge{background:#3e3657;border-color:#79699b;color:#d8c1f7}
+.precision-dot{background:#f4cd87}.block-dot{background:#a2ebde}.dodge-dot{background:#d8c1f7}
+.hand-card{display:flex;flex-direction:column;align-items:center;flex:0 0 auto;gap:5px}
+.dodge-button{border:1px solid #79699b;border-radius:5px;background:#3e3657;color:#e1d0fa;font-size:.76rem;font-weight:750;min-height:44px;width:100%;padding:5px 8px}
+.dodge-button:not(:disabled):hover{background:#564975}
+.active-rules{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 5px}
+.active-rule{border-radius:5px;border:1px solid #526560;padding:5px 7px;font-size:.72rem;font-weight:650;color:#bcd8cd;background:#263b34}
+.active-rule.classic{color:var(--muted);background:#273030}
+@media(max-width:780px){.setup-screen{max-width:650px;padding:10px 20px 28px}.setup-grid{grid-template-columns:1fr;gap:14px}.setup-heading{margin-bottom:16px}.setup-panel{padding:17px}}
+@media(max-width:480px){.setup-screen{padding:8px 12px 22px}.setup-panel{padding:14px}.rule-option{padding:11px 9px;grid-template-columns:35px minmax(0,1fr) 44px;gap:8px}.rule-option-icon{width:33px;height:36px}.rule-option-text>span{font-size:.81rem}.setup-actions{flex-wrap:wrap;gap:9px;margin-top:13px}.setup-start-actions{justify-content:flex-end;flex:1}.start-button{min-width:118px}.hand-card{gap:4px}.dodge-button{font-size:.67rem;min-height:44px;padding:5px 3px}}

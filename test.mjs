@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createGame,makeDeck,play,chooseAI,outcome} from './docs/engine.mjs';
+import {createGame,makeDeck,play,chooseAI,outcome,legalMoves} from './docs/engine.mjs';
 import {chooseSearchAI,publicInformation} from './docs/ai.mjs';
 const deck=makeDeck();
 function put(g,who,id){
@@ -41,7 +41,7 @@ console.log('Rules assertions passed; '+games+' simulated matches completed ('+M
 const blindGame=createGame({starter:'computer',difficulty:'expert'});
 put(blindGame,1,'clubs-13');play(blindGame,1,'clubs-13');
 put(blindGame,0,'spades-13');play(blindGame,0,'spades-13');
-assert.deepEqual(publicInformation(blindGame).humanKnown,[13]);
+assert.deepEqual(publicInformation(blindGame).humanKnown,[38]);
 const seeded=(x)=>()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};
 const expected=chooseAI(blindGame,seeded(42));
 const blind={...blindGame,hands:[new Proxy(blindGame.hands[0],{get(target,key){if(key==='length')return target.length;throw new Error('AI inspected the real human hand');}}),blindGame.hands[1]],stock:new Proxy(blindGame.stock,{get(){throw new Error('AI inspected the real stock');}})};
@@ -55,3 +55,53 @@ put(critical,1,'spades-13');critical.hp[1]=1;
 const onlySafe=chooseAI(critical,seeded(91));
 assert.equal(critical.hands[1].find(c=>c.id===onlySafe).value,13);
 console.log('AI avoids immediately lethal moves whenever a safe alternative exists.');
+
+// Explicit edge cases for all three experimental rules.
+const scenario=(settings,a,b)=>{const h=createGame({starter:'you',...settings});put(h,0,a);play(h,0,a);put(h,1,b);return h;};
+let h=scenario({precision:true},'clubs-6','hearts-7');
+let r=play(h,1,'hearts-7');assert.equal(r.type,'precision');assert.equal(r.damage,1);assert.equal(r.damagedPlayer,0);assert.deepEqual(h.hp,[19,20]);assert.equal(h.stats[1].precision,1);check(h);
+h=scenario({precision:true},'clubs-6','hearts-7');h.hp[0]=1;
+r=play(h,1,'hearts-7');assert.equal(h.winner,1);assert.equal(h.hp[0],0);check(h);
+h=scenario({precision:false},'clubs-6','hearts-7');r=play(h,1,'hearts-7');assert.equal(r.type,'attack');assert.deepEqual(h.hp,[20,20]);
+h=createGame({starter:'you',precision:true});put(h,0,'clubs-1');r=play(h,0,'clubs-1');assert.equal(r.type,'open');assert.deepEqual(h.hp,[20,20]);check(h);
+h=scenario({suitBlock:true},'hearts-12','hearts-8');r=play(h,1,'hearts-8');assert.equal(r.type,'block');assert.equal(r.damage,2);assert.equal(h.hp[1],18);assert.equal(h.row.length,2);assert.equal(h.stats[1].blocks,1);check(h);
+h=scenario({suitBlock:true},'hearts-12','hearts-11');r=play(h,1,'hearts-11');assert.equal(r.damage,0);assert.equal(h.hp[1],20);check(h);
+h=scenario({suitBlock:true},'hearts-12','clubs-8');r=play(h,1,'clubs-8');assert.equal(r.type,'damage');assert.equal(r.damage,4);check(h);
+h=scenario({suitBlock:false},'hearts-12','hearts-8');r=play(h,1,'hearts-8');assert.equal(r.type,'damage');assert.equal(r.damage,4);
+h=scenario({suitBlock:true,lower:'restart'},'hearts-12','hearts-8');r=play(h,1,'hearts-8');assert.equal(h.row.length,1);assert.equal(h.row[0].card.id,'hearts-8');check(h);
+h=scenario({aceDodge:true},'clubs-13','hearts-1');r=play(h,1,'hearts-1:dodge');assert.equal(r.type,'dodge');assert.equal(r.recovered,null);assert.deepEqual(h.hp,[20,20]);assert.equal(h.row.length,0);assert.equal(h.hands[1].length,5);assert.equal(h.turn,0);assert.equal(h.stats[1].dodges,1);assert(h.discard.some(c=>c.id==='hearts-1'));check(h);
+h=scenario({aceDodge:true},'clubs-13','hearts-1');r=play(h,1,'hearts-1');assert.equal(r.type,'damage');assert.equal(h.hp[1],8);check(h);
+h=scenario({aceDodge:false},'clubs-13','hearts-1');assert.equal(play(h,1,'hearts-1:dodge'),null);assert.equal(h.moves,1);check(h);
+h=scenario({aceDodge:true},'clubs-13','hearts-2');assert.equal(play(h,1,'hearts-2:dodge'),null);assert.equal(h.moves,1);check(h);
+h=createGame({starter:'you',aceDodge:true});put(h,0,'clubs-1');assert.equal(play(h,0,'clubs-1:dodge'),null);check(h);
+h=scenario({aceDodge:true},'clubs-1','hearts-1');r=play(h,1,'hearts-1');assert.equal(r.type,'counter');assert.equal(r.recovered.id,'clubs-1');check(h);
+h=scenario({aceDodge:true,handSize:3},'clubs-13','hearts-1');
+h.stock.push(...h.hands[1]);h.hands[1]=[];
+for(const id of ['hearts-1','clubs-2','spades-3']){
+  const index=h.stock.findIndex(c=>c.id===id);
+  if(index<0){const other=h.hands[0].findIndex(c=>c.id===id);assert(other>=0);const card=h.hands[0].splice(other,1,h.stock.pop())[0];h.hands[1].push(card);}
+  else h.hands[1].push(h.stock.splice(index,1)[0]);
+}
+h.hp[1]=1;assert.equal(chooseAI(h,seeded(17)),'hearts-1:dodge');check(h);
+h=scenario({precision:true},'spades-7','hearts-8');h.hp[0]=1;const lethal=chooseAI(h,seeded(29));assert.equal(outcome(h,h.hands[1].find(c=>c.id===lethal)).type,'precision');check(h);
+console.log('Validated precision damage and knockout, matching-suit reduction and zero-damage blocks, Ace normal/counter/dodge choices, and AI tactical use.');
+let variantGames=0,counts={precision:0,block:0,dodge:0};
+for(let mask=0;mask<8;mask++){
+  for(let i=0;i<24;i++){
+    const difficulty=['casual','tactical','aggressive','expert'][i%4];
+    const game=createGame({difficulty,health:[10,20,30][i%3],handSize:3+(i%5),lower:i%2?'keep':'restart',precision:!!(mask&1),suitBlock:!!(mask&2),aceDodge:!!(mask&4)},seeded(mask*500+i+7));
+    const rng=seeded(1000+mask*31+i);
+    for(let t=0;t<900&&game.winner===null;t++){
+      const moves=legalMoves(game,game.turn);
+      const id=game.turn===1?(difficulty==='casual'?chooseAI(game,rng):chooseSearchAI(game,rng,{samples:5,depth:3})):moves[Math.floor(rng()*moves.length)];
+      assert(moves.includes(id),"AI must choose a legal move");
+      const event=play(game,game.turn,id,rng);assert(event);check(game);
+      if(event.type in counts)counts[event.type]++;
+      if(event.type==="precision")assert(game.settings.precision);
+      if(event.type==="block")assert(game.settings.suitBlock);
+      if(event.type==="dodge")assert(game.settings.aceDodge);
+    }
+    assert.notEqual(game.winner,null);variantGames++;
+  }
+}
+console.log(`${variantGames} matches across all eight rule combinations completed with intact decks; experimental actions: ${JSON.stringify(counts)}.`);

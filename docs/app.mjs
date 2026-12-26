@@ -1,13 +1,13 @@
-import {DEFAULTS,createGame,play,chooseAI,outcome,target,first,rank,shortCard,fullCard} from "./engine.mjs?v=0.2";
+import {DEFAULTS,createGame,play,chooseAI,outcome,target,first,rank,shortCard,fullCard} from "./engine.mjs?v=0.3";
 const $=id=>document.getElementById(id);
 const styles={casual:"Casual AI",tactical:"Tactical AI",aggressive:"Aggressive AI",expert:"Expert AI"};
 const descriptors={
   casual:"Casual makes more varied, less optimised choices, but tries to avoid a knockout.",
   tactical:"Tactical searches several moves ahead, balancing damage, counters and saving high cards.",
   aggressive:"Aggressive searches ahead with an emphasis on high-pressure attacks.",
-  expert:"Expert evaluates more potential hidden hands and looks further ahead to plan its moves."
+  expert:"Expert evaluates possible hidden hands and looks further ahead to plan its moves."
 };
-const allowedFields={health:[10,15,20,25,30,40],handSize:[3,4,5,6,7],difficulty:["casual","tactical","aggressive","expert"],starter:["random","you","computer"],lower:["keep","restart"]};
+const allowedFields={health:[10,15,20,25,30,40],handSize:[3,4,5,6,7],difficulty:["casual","tactical","aggressive","expert"],starter:["random","you","computer"],lower:["keep","restart"],precision:[true,false],suitBlock:[true,false],aceDodge:[true,false]};
 function loadSettings(){
   let saved={};
   try{saved=JSON.parse(localStorage.getItem("counterstrike.settings.v1"))||{};}catch{}
@@ -19,14 +19,16 @@ function newFight(settings){
   g=createGame(settings);
   startedAt=new Date().toISOString();
   try{localStorage.setItem("counterstrike.settings.v1",JSON.stringify(settings));}catch{}
-  render();
-  scheduleAI();
+  showGame();
 }
 function cardFace(c){
   return `<div class="playing-card ${c.colour}" aria-hidden="true"><span class="corner">${rank(c)}<small>${c.symbol}</small></span><span class="card-centre"><b>${rank(c)}</b><span>${c.symbol}</span></span><span class="corner bottom">${rank(c)}<small>${c.symbol}</small></span></div>`;
 }
 function actionText(o){
   if(o.type==="damage")return {label:"−"+o.damage+" HP",description:"take "+o.damage+" damage"};
+  if(o.type==="block")return {label:"Block "+(o.damage?"−"+o.damage:"0")+" HP",description:"matching-suit block; take "+o.damage+" damage"};
+  if(o.type==="precision")return {label:"Precision",description:"precision attack; deal 1 damage"};
+  if(o.type==="dodge")return {label:"Dodge",description:"dodge; take no damage and clear the row"};
   if(o.type==="counter")return {label:"Counter",description:"counter and recover the first card"};
   if(o.type==="attack")return {label:"Attack",description:"increase the attack value"};
   return {label:"Open",description:"start a new exchange"};
@@ -36,6 +38,9 @@ function pastVerb(p,verb){return p===0?verb:verb+"s";}
 function description(e){
   const card=shortCard(e.card);
   if(e.type==="counter")return `${actor(e.player)} ${pastVerb(e.player,"counter")} with ${card}, ${pastVerb(e.player,"recover")} ${shortCard(e.recovered)} and ${pastVerb(e.player,"clear")} the row.`;
+  if(e.type==="dodge")return `${actor(e.player)} ${pastVerb(e.player,"dodge")} with ${card} and ${pastVerb(e.player,"clear")} the row without taking damage.`;
+  if(e.type==="precision")return `${actor(e.player)} ${pastVerb(e.player,"land")} a precision attack with ${card}, dealing 1 damage.`;
+  if(e.type==="block")return `${actor(e.player)} ${pastVerb(e.player,"block")} with ${card} and ${pastVerb(e.player,"take")} ${e.damage} damage.`;
   if(e.type==="damage")return `${actor(e.player)} ${pastVerb(e.player,"play")} ${card} and ${pastVerb(e.player,"take")} ${e.damage} damage.`;
   if(e.type==="open")return `${actor(e.player)} ${pastVerb(e.player,"open")} the exchange with ${card}.`;
   return `${actor(e.player)} ${pastVerb(e.player,"play")} ${card}, raising the attack to ${e.card.value}.`;
@@ -57,7 +62,7 @@ function render(){
   const last=g.log.at(-1);
   $("status-text").textContent=last?description(last)+(last.recycled?" Middle cards recycled.":""):yourTurn?"Play any card to open the exchange.":"The computer opens the exchange.";
   $("rematch").hidden=!finished;
-  const value=target(g);$("target-value").textContent=value||"—";
+  const value=target(g);$("target-value").textContent=value?(g.settings.suitBlock?String(value)+g.row.at(-1).card.symbol:value):"—";
   $("sequence-count").textContent=g.row.length===0?"No cards in the row":g.row.length+(g.row.length===1?" card":" cards")+" in the shared row";
   $("reward").textContent="Counter reward: "+(first(g)?shortCard(first(g)):"—");
   $("stock-count").textContent=g.stock.length;$("discard-count").textContent=g.discard.length;
@@ -70,40 +75,50 @@ function render(){
     requestAnimationFrame(()=>{$("sequence-window").scrollLeft=$("sequence-window").scrollWidth;});
   }
   $("hand-count").textContent="("+g.hands[0].length+")";
-  $("hand-instruction").textContent=finished?"Fight complete":yourTurn?"Choose a card to play":"Wait for the computer";
+  $("hand-instruction").textContent=finished?"Fight complete":yourTurn?(g.settings.aceDodge&&g.row.length&&g.hands[0].some(c=>c.value===1)?"Choose a card, or use an Ace to dodge.":"Choose a card to play"):"Wait for the computer";
   const cpuHand=$("cpu-hand");
   cpuHand.innerHTML='<span class="card-back" aria-hidden="true"></span>'.repeat(g.hands[1].length);
   cpuHand.setAttribute("aria-label",g.hands[1].length+" hidden cards");
   const hand=[...g.hands[0]].sort((a,b)=>a.value-b.value || a.suit.localeCompare(b.suit));
   $("hand").innerHTML=hand.map((c,i)=>{
     const o=outcome(g,c),a=actionText(o);
-    return `<button class="card-button" type="button" data-card="${c.id}" ${yourTurn?"":"disabled"} aria-label="Play ${fullCard(c)}: ${a.description}" title="${fullCard(c)} — ${a.description} (key ${i+1})">${cardFace(c)}<span class="card-action ${o.type}">${a.label}</span></button>`;
+    const normal=`<button class="card-button" type="button" data-card="${c.id}" ${yourTurn?"":"disabled"} aria-label="Play ${fullCard(c)}: ${a.description}" title="${fullCard(c)} — ${a.description} (key ${i+1})">${cardFace(c)}<span class="card-action ${o.type}">${a.label}</span></button>`;
+    const dodge=outcome(g,c,"dodge")?`<button class="dodge-button" type="button" data-card="${c.id}:dodge" ${yourTurn?"":"disabled"} aria-label="Dodge with ${fullCard(c)}">Dodge</button>`:"";
+    return `<div class="hand-card">${normal}${dodge}</div>`;
   }).join("");
   for(let p=0;p<2;p++){
-    $("stat-a"+p).textContent=g.stats[p].attacks;$("stat-c"+p).textContent=g.stats[p].counters;$("stat-d"+p).textContent=g.stats[p].damage;
+    $("stat-a"+p).textContent=g.stats[p].attacks;$("stat-c"+p).textContent=g.stats[p].counters;$("stat-d"+p).textContent=g.stats[p].damage;$("stat-p"+p).textContent=g.stats[p].precision;$("stat-b"+p).textContent=g.stats[p].blocks;$("stat-e"+p).textContent=g.stats[p].dodges;
   }
   $("stat-moves").textContent=g.moves;$("stat-longest").textContent=g.longest;
   $("difficulty-name").textContent=styles[g.settings.difficulty];
   $("setting-health").textContent=g.settings.health;
   $("setting-hand").textContent=g.settings.handSize;
   $("setting-lower").textContent=g.settings.lower==="keep"?"Stays in row":"New row";
+  for(const [key,id] of [["precision","precision"],["suitBlock","block"],["aceDodge","dodge"]]){
+    $("legend-"+id).hidden=!g.settings[key];$("stat-"+id+"-row").hidden=!g.settings[key];
+  }
+  const active=[["precision","Precision attacks"],["suitBlock","Suit blocks"],["aceDodge","Ace dodges"]].filter(([key])=>g.settings[key]);
+  $("active-rules").innerHTML=active.length?active.map(([,label])=>`<span class="active-rule">${label}</span>`).join(""):'<span class="active-rule classic">No experimental rules</span>';
   $("fight-log").innerHTML=g.log.length?[...g.log].reverse().map(e=>{
-    const type=e.type==="counter"?"Counter":e.type==="damage"?"Take damage":e.type==="open"?"Opening attack":"Attack";
-    const detail=e.type==="counter"?`Recovered ${shortCard(e.recovered)} · Row cleared`:e.type==="damage"?`−${e.damage} HP · Attack now ${e.card.value}`:`Attack value ${e.card.value}`;
-    return `<div class="log-item"><span class="move-number">${e.move}</span><div class="log-main"><strong class="p${e.player}">${actor(e.player)}</strong> · ${shortCard(e.card)} <span>${type}</span><p class="${e.type==="damage"?"damage-text":e.type==="counter"?"counter-text":""}">${detail}${e.recycled?" · Recycled middle cards":""}</p></div></div>`;
+    const type=({counter:"Counter",damage:"Take damage",open:"Opening attack",attack:"Attack",precision:"Precision attack",block:"Block",dodge:"Dodge"})[e.type];
+    const detail=e.type==="counter"?`Recovered ${shortCard(e.recovered)} · Row cleared`:e.type==="dodge"?"No damage · Row cleared":e.type==="precision"?`1 damage dealt · Attack now ${e.card.value}`:e.type==="block"?`${e.damage} damage taken · Attack now ${e.card.value}`:e.type==="damage"?`−${e.damage} HP · Attack now ${e.card.value}`:`Attack value ${e.card.value}`;
+    const colour=e.type==="damage"||e.type==="block"&&e.damage?"damage-text":e.type==="counter"||e.type==="dodge"?"counter-text":"";
+    return `<div class="log-item"><span class="move-number">${e.move}</span><div class="log-main"><strong class="p${e.player}">${actor(e.player)}</strong> · ${shortCard(e.card)} <span>${type}</span><p class="${colour}">${detail}${e.recycled?" · Recycled middle cards":""}</p></div></div>`;
   }).join(""):`<p class="log-empty">Moves, counters and damage will appear here as you play.</p>`;
   $("fight-log").scrollTop=0;
 }
 function humanPlay(id){
-  if(g.turn!==0||g.winner!==null)return;
+  if(!g||!$("setup-screen").hidden||g.turn!==0||g.winner!==null)return;
   const event=play(g,0,id);
   if(!event)return;
   render();scheduleAI();
 }
 function scheduleAI(){
   clearTimeout(timer);
-  if(g.turn!==1||g.winner!==null)return;
+  if(!g||!$("setup-screen").hidden||g.turn!==1||g.winner!==null)return;
+  const game=g;
   timer=setTimeout(()=>{
+    if(g!==game||!$("setup-screen").hidden)return;
     const id=chooseAI(g);
     if(id!==null)play(g,1,id);
     render();
@@ -113,32 +128,45 @@ $("hand").addEventListener("click",e=>{
   const b=e.target.closest("button[data-card]");
   if(b)humanPlay(b.dataset.card);
 });
+function populateSettings(s){
+  $("starting-health").value=s.health;$("hand-size").value=s.handSize;$("difficulty").value=s.difficulty;$("starter").value=s.starter;$("lower-rule").value=s.lower;
+  $("precision").checked=s.precision;$("suit-block").checked=s.suitBlock;$("ace-dodge").checked=s.aceDodge;
+  $("ai-description").textContent=descriptors[s.difficulty];
+}
+function showGame(){
+  $("setup-screen").hidden=true;$("game-screen").hidden=false;$("new-open").hidden=false;
+  render();window.scrollTo(0,0);$("turn-title").focus({preventScroll:true});scheduleAI();
+}
 function openSettings(){
-  $("starting-health").value=g.settings.health;$("hand-size").value=g.settings.handSize;$("difficulty").value=g.settings.difficulty;$("starter").value=g.settings.starter;$("lower-rule").value=g.settings.lower;
-  $("ai-description").textContent=descriptors[g.settings.difficulty];
-  $("settings-dialog").showModal();
+  clearTimeout(timer);
+  populateSettings(g?g.settings:loadSettings());
+  $("setup-screen").hidden=false;$("game-screen").hidden=true;$("new-open").hidden=true;
+  $("resume").hidden=!g||g.winner!==null;
+  window.scrollTo(0,0);$("settings-title").focus({preventScroll:true});
 }
 $("new-open").addEventListener("click",openSettings);
 $("settings-open").addEventListener("click",openSettings);
-$("rematch").addEventListener("click",()=>newFight({...g.settings}));
+$("rematch").addEventListener("click",openSettings);
+$("resume").addEventListener("click",()=>{if(g)showGame();});
+$("defaults").addEventListener("click",()=>populateSettings(DEFAULTS));
 $("rules-open").addEventListener("click",()=>$("rules-dialog").showModal());
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>$(b.dataset.close).close()));
 $("difficulty").addEventListener("change",()=>{$("ai-description").textContent=descriptors[$("difficulty").value];});
 $("settings-form").addEventListener("submit",e=>{
   e.preventDefault();
-  const s={health:Number($("starting-health").value),handSize:Number($("hand-size").value),difficulty:$("difficulty").value,starter:$("starter").value,lower:$("lower-rule").value};
-  $("settings-dialog").close();newFight(s);
+  const s={health:Number($("starting-health").value),handSize:Number($("hand-size").value),difficulty:$("difficulty").value,starter:$("starter").value,lower:$("lower-rule").value,precision:$("precision").checked,suitBlock:$("suit-block").checked,aceDodge:$("ace-dodge").checked};
+  newFight(s);
 });
 $("export").addEventListener("click",()=>{
-  const report={game:"Counterstrike",version:"0.2",startedAt,exportedAt:new Date().toISOString(),settings:g.settings,firstPlayer:actor(g.starter),winner:g.winner===null?null:actor(g.winner),health:{you:g.hp[0],computer:g.hp[1]},moves:g.moves,longestSequence:g.longest,stats:{you:g.stats[0],computer:g.stats[1]},recycling:g.recycling,log:g.log};
+  const report={game:"Counterstrike",version:"0.3",startedAt,exportedAt:new Date().toISOString(),settings:g.settings,firstPlayer:actor(g.starter),winner:g.winner===null?null:actor(g.winner),health:{you:g.hp[0],computer:g.hp[1]},moves:g.moves,longestSequence:g.longest,stats:{you:g.stats[0],computer:g.stats[1]},recycling:g.recycling,log:g.log};
   const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
   const a=document.createElement("a");a.href=url;a.download="counterstrike-"+startedAt.replace(/[:.]/g,"-")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
 });
 document.addEventListener("keydown",e=>{
-  if(document.querySelector("dialog[open]")||e.altKey||e.ctrlKey||e.metaKey||e.repeat||["INPUT","SELECT","TEXTAREA"].includes(e.target.tagName))return;
+  if(!$("setup-screen").hidden||document.querySelector("dialog[open]")||e.altKey||e.ctrlKey||e.metaKey||e.repeat||["INPUT","SELECT","TEXTAREA"].includes(e.target.tagName))return;
   if(/^[1-7]$/.test(e.key)){
-    const b=$("hand").querySelectorAll("button[data-card]")[Number(e.key)-1];
+    const b=$("hand").querySelectorAll("button.card-button[data-card]")[Number(e.key)-1];
     if(b&&!b.disabled){e.preventDefault();humanPlay(b.dataset.card);}
   }
 });
-newFight(loadSettings());
+populateSettings(loadSettings());

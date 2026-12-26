@@ -21,8 +21,19 @@ Run node test.mjs to test the rules and simulate games. No dependencies are requ
 - docs/app.mjs: interface and game controls
 - docs/engine.mjs: game rules and computer opponent
 - docs/ai.mjs: sampled hidden-hand search and multi-turn planning
+- docs/rules.mjs: shared rule classifier used by the game and AI
 - test.mjs: rules and simulation tests
 - bench.mjs: seeded AI comparison against baseline strategies
+
+## Optional rules (v0.3)
+
+Every session starts with the configuration screen. Toggle individual rules, or leave all off for the original game:
+
+- Precision attacks: exactly one rank higher than a non-empty row deals 1 damage to the opponent.
+- Matching-suit blocks: lower card of the same suit reduces damage taken by 2, minimum 0.
+- Ace dodges: optionally clear the row with an Ace, taking no damage and recovering no card. Aces may still be played as rank 1.
+
+All variants are applied to both players, including the AI. The full set of toggles is recorded in exported fight logs.
 
 ## Benchmarking
 
@@ -34,6 +45,6 @@ For Expert against the original and enhanced Tactical AI, run:
 
     node bench.mjs 80 48 6 legacy,tacticalSearch expert
 
-In the seeded development benchmark, the new Tactical AI won 79/100 games against the original Tactical AI. Expert won 63/80 against the original Tactical AI and 45/80 against the enhanced Tactical AI. These are simulated outcomes under the standard 20-health, five-card rules, not guarantees against human players.
+In the v0.2 seeded development benchmark (original rules), the new Tactical AI won 79/100 games against the original Tactical AI. Expert won 63/80 against the original Tactical AI and 45/80 against the enhanced Tactical AI. These are simulated outcomes under the standard 20-health, five-card rules, not guarantees against human players.
 
 GitHub Pages can serve the docs directory from the default branch. The AI runs in the browser with no external service or API key. Expert and Tactical sample possible opponent hands from public information and search multiple future moves; the live human hand and draw order are never used.
