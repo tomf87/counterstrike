@@ -1,12 +1,13 @@
-import {DEFAULTS,createGame,play,chooseAI,outcome,target,first,rank,shortCard,fullCard} from "./engine.mjs";
+import {DEFAULTS,createGame,play,chooseAI,outcome,target,first,rank,shortCard,fullCard} from "./engine.mjs?v=0.2";
 const $=id=>document.getElementById(id);
-const styles={casual:"Casual AI",tactical:"Tactical AI",aggressive:"Aggressive AI"};
+const styles={casual:"Casual AI",tactical:"Tactical AI",aggressive:"Aggressive AI",expert:"Expert AI"};
 const descriptors={
   casual:"Casual makes more varied, less optimised choices, but tries to avoid a knockout.",
-  tactical:"Tactical balances immediate damage, counters and saving high cards.",
-  aggressive:"Aggressive favours high-pressure attacks and potential knockouts."
+  tactical:"Tactical searches several moves ahead, balancing damage, counters and saving high cards.",
+  aggressive:"Aggressive searches ahead with an emphasis on high-pressure attacks.",
+  expert:"Expert evaluates more potential hidden hands and looks further ahead to plan its moves."
 };
-const allowedFields={health:[10,15,20,25,30,40],handSize:[3,4,5,6,7],difficulty:["casual","tactical","aggressive"],starter:["random","you","computer"],lower:["keep","restart"]};
+const allowedFields={health:[10,15,20,25,30,40],handSize:[3,4,5,6,7],difficulty:["casual","tactical","aggressive","expert"],starter:["random","you","computer"],lower:["keep","restart"]};
 function loadSettings(){
   let saved={};
   try{saved=JSON.parse(localStorage.getItem("counterstrike.settings.v1"))||{};}catch{}
@@ -129,7 +130,7 @@ $("settings-form").addEventListener("submit",e=>{
   $("settings-dialog").close();newFight(s);
 });
 $("export").addEventListener("click",()=>{
-  const report={game:"Counterstrike",version:"0.1",startedAt,exportedAt:new Date().toISOString(),settings:g.settings,firstPlayer:actor(g.starter),winner:g.winner===null?null:actor(g.winner),health:{you:g.hp[0],computer:g.hp[1]},moves:g.moves,longestSequence:g.longest,stats:{you:g.stats[0],computer:g.stats[1]},recycling:g.recycling,log:g.log};
+  const report={game:"Counterstrike",version:"0.2",startedAt,exportedAt:new Date().toISOString(),settings:g.settings,firstPlayer:actor(g.starter),winner:g.winner===null?null:actor(g.winner),health:{you:g.hp[0],computer:g.hp[1]},moves:g.moves,longestSequence:g.longest,stats:{you:g.stats[0],computer:g.stats[1]},recycling:g.recycling,log:g.log};
   const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
   const a=document.createElement("a");a.href=url;a.download="counterstrike-"+startedAt.replace(/[:.]/g,"-")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
 });

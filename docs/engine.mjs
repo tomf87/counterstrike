@@ -1,10 +1,11 @@
+import {chooseSearchAI} from "./ai.mjs?v=0.2";
 export const SUITS = [
   { name: "spades", symbol: "♠", colour: "black" },
   { name: "hearts", symbol: "♥", colour: "red" },
   { name: "clubs", symbol: "♣", colour: "black" },
   { name: "diamonds", symbol: "♦", colour: "red" }
 ];
-export const DEFAULTS = { health: 20, handSize: 5, difficulty: "tactical", starter: "random", lower: "keep" };
+export const DEFAULTS = { health: 20, handSize: 5, difficulty: "expert", starter: "random", lower: "keep" };
 export const rank = c => ({1:"A",11:"J",12:"Q",13:"K"}[c.value] || String(c.value));
 export const shortCard = c => rank(c) + c.symbol;
 export const fullCard = c => ({1:"Ace",11:"Jack",12:"Queen",13:"King"}[c.value] || c.value) + " of " + c.suit;
@@ -83,7 +84,7 @@ export function play(g,who,cardId,rng=Math.random) {
   if(g.winner===null)g.turn=1-who;
   return event;
 }
-export function chooseAI(g,rng=Math.random) {
+export function chooseLegacyAI(g,rng=Math.random) {
   const hand=g.hands[1];
   if(!hand.length)return null;
   const style=g.settings.difficulty;
@@ -123,4 +124,9 @@ export function chooseAI(g,rng=Math.random) {
     if(score>top){top=score;best=c;}
   }
   return best.id;
+}
+
+export function chooseAI(g,rng=Math.random) {
+  if(g.settings.difficulty==="casual")return chooseLegacyAI(g,rng);
+  return chooseSearchAI(g,rng);
 }

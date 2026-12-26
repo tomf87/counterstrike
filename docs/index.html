@@ -10,7 +10,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brand-mark" aria-hidden="true">C<span>⚡</span></span><div><h1>COUNTERSTRIKE</h1><p>Card combat <span>·</span> Playtest 0.1</p></div></div>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">C<span>⚡</span></span><div><h1>COUNTERSTRIKE</h1><p>Card combat <span>·</span> Playtest 0.2</p></div></div>
   <div class="top-actions"><button class="secondary" id="rules-open">Rules</button><button class="primary" id="new-open">New fight</button></div>
 </header>
 <main class="game-layout">
@@ -51,7 +51,7 @@
   </section>
   <aside class="sidebar" aria-label="Playtest information">
     <section class="side-panel stats-panel">
-      <div class="side-heading"><h2>Fight stats</h2><span id="difficulty-name">Tactical AI</span></div>
+      <div class="side-heading"><h2>Fight stats</h2><span id="difficulty-name">Expert AI</span></div>
       <div class="stat-row header-row"><span></span><span>You</span><span>CPU</span></div>
       <div class="stat-row"><span>Attacks</span><strong id="stat-a0">0</strong><strong id="stat-a1">0</strong></div>
       <div class="stat-row"><span>Counters</span><strong id="stat-c0">0</strong><strong id="stat-c1">0</strong></div>
@@ -72,10 +72,10 @@
     <div class="form-grid">
       <label>Starting health<select id="starting-health"><option>10</option><option>15</option><option selected>20</option><option>25</option><option>30</option><option>40</option></select></label>
       <label>Cards in hand<select id="hand-size"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option></select></label>
-      <label>Computer opponent<select id="difficulty"><option value="casual">Casual</option><option value="tactical" selected>Tactical</option><option value="aggressive">Aggressive</option></select></label>
+      <label>Computer opponent<select id="difficulty"><option value="casual">Casual</option><option value="tactical">Tactical</option><option value="aggressive">Aggressive</option><option value="expert" selected>Expert</option></select></label>
       <label>First player<select id="starter"><option value="random" selected>Random</option><option value="you">You</option><option value="computer">Computer</option></select></label>
     </div>
-    <p class="help-line" id="ai-description">Tactical balances immediate damage, counters and saving high cards.</p>
+    <p class="help-line" id="ai-description">Expert evaluates more potential hidden hands and looks further ahead to plan its moves.</p>
     <label>Lower card rule<select id="lower-rule"><option value="keep" selected>Keep it in the shared row (original)</option><option value="restart">Start a new row with the lower card (variant)</option></select></label>
     <p class="help-line">Both options cause damage. Only a successful counter resets the attack value to zero.</p>
     <div class="dialog-actions"><button type="button" class="secondary" data-close="settings-dialog">Cancel</button><button class="primary" type="submit">Start fight</button></div>
@@ -90,9 +90,9 @@
     <div><span class="rule-icon damage">↓</span><div><h3>Lower — take damage</h3><p>Lose health equal to the difference. Your card becomes the new attack value and stays in the row, unless you have enabled the optional restart rule.</p></div></div>
   </div>
   <p>Draw back to your chosen hand size after every turn. A recovered card replaces the normal draw. When the deck runs out, shuffle the discard pile. If both are empty, recycle the middle of the row, preserving its first and last cards.</p>
-  <p class="help-line">The computer uses a local decision-making algorithm. It sees only its cards and public information, not your hand.</p>
+  <p class="help-line">The computer estimates possible hidden hands and searches future exchanges. It sees only its cards and public information, not your hand or the order of the remaining deck.</p>
   <div class="dialog-actions"><button class="primary" data-close="rules-dialog">Back to fight</button></div>
 </dialog>
-<script type="module" src="./app.mjs"></script>
+<script type="module" src="./app.mjs?v=0.2"></script>
 </body>
 </html>
