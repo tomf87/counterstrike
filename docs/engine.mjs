@@ -1,12 +1,12 @@
-import {chooseSearchAI} from "./ai.mjs?v=0.5";
-import {classify} from "./rules.mjs?v=0.5";
+import {chooseAIFromInfo,makeAIInformation} from "./ai-next.mjs?v=0.6";
+import {classify} from "./rules.mjs?v=0.6";
 export const SUITS = [
   { name: "spades", symbol: "♠", colour: "black" },
   { name: "hearts", symbol: "♥", colour: "red" },
   { name: "clubs", symbol: "♣", colour: "black" },
   { name: "diamonds", symbol: "♦", colour: "red" }
 ];
-export const DEFAULTS = { health: 20, handSize: 5, difficulty: "expert", starter: "random", lower: "restart", combo:false, suitBlock:false, aceDodge:true };
+export const DEFAULTS = { health: 20, handSize: 5, difficulty: "hard", starter: "random", lower: "restart", combo:false, suitBlock:false, aceDodge:true };
 export const rank = c => ({1:"A",11:"J",12:"Q",13:"K"}[c.value] || String(c.value));
 export const shortCard = c => rank(c) + c.symbol;
 export const fullCard = c => ({1:"Ace",11:"Jack",12:"Queen",13:"King"}[c.value] || c.value) + " of " + c.suit;
@@ -139,18 +139,6 @@ export function chooseLegacyAI(g,rng=Math.random) {
   return best.id;
 }
 
-export function chooseAI(g,rng=Math.random) {
-  if(g.settings.difficulty==="casual"){
-    if(!g.settings.combo&&!g.settings.suitBlock&&!g.settings.aceDodge)return chooseLegacyAI(g,rng);
-    const choices=legalMoves(g,1);
-    const safe=choices.filter(id=>{
-      const o=outcome(g,g.hands[1].find(c=>c.id===id));
-      return o.damagesOpponent||o.damage<g.hp[1];
-    });
-    const pool=safe.length?safe:choices;
-    if(!pool.length)return null;
-    if(rng()<.58)return pool[Math.floor(rng()*pool.length)];
-    return chooseSearchAI(g,rng,{samples:10,depth:2,infer:false,blend:false});
-  }
-  return chooseSearchAI(g,rng);
+export function chooseAI(g,rng=Math.random,options={}) {
+  return chooseAIFromInfo(makeAIInformation(g),rng,options);
 }

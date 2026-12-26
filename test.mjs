@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createGame,makeDeck,play,chooseAI,outcome,legalMoves,target,first,DEFAULTS} from './docs/engine.mjs';
-import {chooseSearchAI,publicInformation} from './docs/ai.mjs';
+import {publicInformation} from './docs/ai.mjs';
+import {makeAIInformation,chooseAIFromInfo} from './docs/ai-next.mjs';
 const deck=makeDeck();
 function put(g,who,id){
   const containers=[g.stock,g.discard,g.hands[0],g.hands[1]];
@@ -24,11 +25,11 @@ g=createGame({starter:'you',aceDodge:false});
 put(g,0,'clubs-13');play(g,0,'clubs-13');
 put(g,1,'spades-1');play(g,1,'spades-1');assert.equal(g.row.length,1);assert.equal(g.hp[1],8);check(g);
 let games=0,total=0;
-for(const difficulty of ['casual','tactical','aggressive','expert']){
-  for(let i=0;i<60;i++){
+for(const difficulty of ['easy','medium','hard']){
+  for(let i=0;i<80;i++){
     const g=createGame({difficulty,health:[10,20,30,40][i%4],handSize:3+(i%5),lower:i%2?'keep':'restart',aceDodge:false});
     for(let t=0;t<900&&g.winner===null;t++){
-      const card=g.turn===1?(difficulty==='casual'?chooseAI(g):chooseSearchAI(g,Math.random,{samples:8,depth:3})):g.hands[0][Math.floor(Math.random()*g.hands[0].length)].id;
+      const card=g.turn===1?(chooseAI(g,Math.random,{iterations:30,turns:10})):g.hands[0][Math.floor(Math.random()*g.hands[0].length)].id;
       const event=play(g,g.turn,card);
       assert(event);check(g);
     }
@@ -39,18 +40,22 @@ console.log('Rules assertions passed; '+games+' simulated matches completed ('+M
 
 // AI receives publicly visible recovered cards, but cannot access the hidden
 // cards or stock order. A deterministic random seed must give the same move.
-const blindGame=createGame({starter:'computer',difficulty:'expert'});
+const blindGame=createGame({starter:'computer',difficulty:'hard'});
 put(blindGame,1,'clubs-13');play(blindGame,1,'clubs-13');
 put(blindGame,0,'spades-13');play(blindGame,0,'spades-13');
 assert.deepEqual(publicInformation(blindGame).humanKnown,[38]);
 const seeded=(x)=>()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};
-const expected=chooseAI(blindGame,seeded(42));
 const blind={...blindGame,hands:[new Proxy(blindGame.hands[0],{get(target,key){if(key==='length')return target.length;throw new Error('AI inspected the real human hand');}}),blindGame.hands[1]],stock:new Proxy(blindGame.stock,{get(){throw new Error('AI inspected the real stock');}})};
-assert.equal(chooseAI(blind,seeded(42)),expected);
-assert(blindGame.hands[1].some(c=>c.id===expected));
-console.log('Expert AI uses public information only; known counter rewards tracked correctly.');
+for(const difficulty of ['easy','medium','hard']){
+  blindGame.settings.difficulty=difficulty;
+  const expected=chooseAI(blindGame,seeded(42));
+  assert.equal(chooseAI(blind,seeded(42)),expected);
+  assert.equal(chooseAIFromInfo(structuredClone(makeAIInformation(blind)),seeded(42)),expected);
+  assert(blindGame.hands[1].some(c=>c.id===expected));
+}
+console.log('All difficulty levels use public information only; worker input and known counter rewards verified.');
 
-const critical=createGame({starter:'you',difficulty:'expert',aceDodge:false});
+const critical=createGame({starter:'you',difficulty:'hard',aceDodge:false});
 put(critical,0,'clubs-13');play(critical,0,'clubs-13');
 put(critical,1,'spades-13');critical.hp[1]=1;
 const onlySafe=chooseAI(critical,seeded(91));
@@ -108,12 +113,12 @@ console.log('Validated combo damage and knockout, matching-suit reduction and ze
 let variantGames=0,counts={combo:0,block:0,dodge:0};
 for(let mask=0;mask<8;mask++){
   for(let i=0;i<24;i++){
-    const difficulty=['casual','tactical','aggressive','expert'][i%4];
+    const difficulty=['easy','medium','hard'][i%3];
     const game=createGame({difficulty,health:[10,20,30][i%3],handSize:3+(i%5),lower:i%2?'keep':'restart',combo:!!(mask&1),suitBlock:!!(mask&2),aceDodge:!!(mask&4)},seeded(mask*500+i+7));
     const rng=seeded(1000+mask*31+i);
     for(let t=0;t<900&&game.winner===null;t++){
       const moves=legalMoves(game,game.turn);
-      const id=game.turn===1?(difficulty==='casual'?chooseAI(game,rng):chooseSearchAI(game,rng,{samples:5,depth:3})):moves[Math.floor(rng()*moves.length)];
+      const id=game.turn===1?(chooseAI(game,rng,{iterations:30,turns:10})):moves[Math.floor(rng()*moves.length)];
       assert(moves.includes(id),"AI must choose a legal move");
       const event=play(game,game.turn,id,rng);assert(event);check(game);
       if(event.type in counts)counts[event.type]++;

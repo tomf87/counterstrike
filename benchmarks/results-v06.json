@@ -1,0 +1,179 @@
+{
+  "health": 10,
+  "handSize": 5,
+  "pairedDeals": true,
+  "seeds": {
+    "headToHead": 947312,
+    "maxPolicy": 854231
+  },
+  "results": [
+    {
+      "a": "hard",
+      "b": "max",
+      "n": 12,
+      "config": "both",
+      "wins": 9,
+      "draws": 0,
+      "margin": "2.67",
+      "moves": "17.0",
+      "ms": "154.90",
+      "wBy": {
+        "default": [
+          4,
+          6
+        ],
+        "all": [
+          5,
+          6
+        ]
+      }
+    },
+    {
+      "a": "hard",
+      "b": "medium",
+      "n": 20,
+      "config": "both",
+      "wins": 11,
+      "draws": 0,
+      "margin": "0.85",
+      "moves": "50.5",
+      "ms": "172.56",
+      "wBy": {
+        "default": [
+          5,
+          10
+        ],
+        "all": [
+          6,
+          10
+        ]
+      }
+    },
+    {
+      "a": "hard",
+      "b": "old",
+      "n": 20,
+      "config": "both",
+      "wins": 11,
+      "draws": 0,
+      "margin": "0.75",
+      "moves": "35.8",
+      "ms": "170.75",
+      "wBy": {
+        "default": [
+          6,
+          10
+        ],
+        "all": [
+          5,
+          10
+        ]
+      }
+    },
+    {
+      "a": "medium",
+      "b": "easy",
+      "n": 20,
+      "config": "both",
+      "wins": 16,
+      "draws": 0,
+      "margin": "3.75",
+      "moves": "21.1",
+      "ms": "42.54",
+      "wBy": {
+        "default": [
+          8,
+          10
+        ],
+        "all": [
+          8,
+          10
+        ]
+      }
+    },
+    {
+      "a": "medium",
+      "b": "max",
+      "n": 12,
+      "config": "both",
+      "wins": 8,
+      "draws": 0,
+      "margin": "2.67",
+      "moves": "16.5",
+      "ms": "40.89",
+      "wBy": {
+        "default": [
+          3,
+          6
+        ],
+        "all": [
+          5,
+          6
+        ]
+      }
+    },
+    {
+      "a": "medium",
+      "b": "old",
+      "n": 20,
+      "config": "both",
+      "wins": 10,
+      "draws": 0,
+      "margin": "-0.05",
+      "moves": "47.0",
+      "ms": "42.30",
+      "wBy": {
+        "default": [
+          3,
+          10
+        ],
+        "all": [
+          7,
+          10
+        ]
+      }
+    },
+    {
+      "a": "old",
+      "b": "easy",
+      "n": 20,
+      "config": "both",
+      "wins": 15,
+      "draws": 0,
+      "margin": "3.80",
+      "moves": "24.2",
+      "ms": "115.49",
+      "wBy": {
+        "default": [
+          5,
+          10
+        ],
+        "all": [
+          10,
+          10
+        ]
+      }
+    },
+    {
+      "a": "old",
+      "b": "max",
+      "n": 12,
+      "config": "both",
+      "wins": 8,
+      "draws": 0,
+      "margin": "2.25",
+      "moves": "19.8",
+      "ms": "115.14",
+      "wBy": {
+        "default": [
+          4,
+          6
+        ],
+        "all": [
+          4,
+          6
+        ]
+      }
+    }
+  ]
+}

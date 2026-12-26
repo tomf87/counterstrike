@@ -6,18 +6,18 @@
 <meta name="theme-color" content="#141324">
 <title>Counterstrike — Card combat</title>
 <meta name="description" content="Playtest a two-player card fighting game against a computer opponent.">
-<link rel="stylesheet" href="./style.css?v=0.5">
+<link rel="stylesheet" href="./style.css?v=0.6">
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brand-mark" aria-hidden="true">C</span><div><h1>COUNTERSTRIKE</h1><p>Card combat <span>·</span> Playtest 0.5</p></div></div>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">C</span><div><h1>COUNTERSTRIKE</h1><p>Card combat <span>·</span> Playtest 0.6</p></div></div>
   <div class="top-actions"><button class="secondary" id="rules-open">Rules</button><button class="primary" id="new-open" hidden>New fight</button></div>
 </header>
 <main id="setup-screen" class="setup-screen" aria-labelledby="settings-title">
   <div class="setup-heading">
     <div class="hero-art" aria-hidden="true"></div>
-    <img class="hero-fighter hero-player" src="./assets/player.png?v=0.5" alt="" aria-hidden="true">
-    <img class="hero-fighter hero-rival" src="./assets/rival.png?v=0.5" alt="" aria-hidden="true">
+    <img class="hero-fighter hero-player" src="./assets/player.png?v=0.6" alt="" aria-hidden="true">
+    <img class="hero-fighter hero-rival" src="./assets/rival.png?v=0.6" alt="" aria-hidden="true">
     <div class="hero-copy"><h2 id="settings-title" tabindex="-1">Configure your fight</h2><p>Choose your opponent, starting conditions and optional rules.</p></div>
   </div>
   <form id="settings-form">
@@ -27,10 +27,10 @@
         <div class="form-grid">
           <label>Starting health<select id="starting-health"><option>10</option><option>15</option><option selected>20</option><option>25</option><option>30</option><option>40</option></select></label>
           <label>Cards in hand<select id="hand-size"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option></select></label>
-          <label>Computer opponent<select id="difficulty"><option value="casual">Casual</option><option value="tactical">Tactical</option><option value="aggressive">Aggressive</option><option value="expert" selected>Expert</option></select></label>
+          <label>Computer opponent<select id="difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard" selected>Hard</option></select></label>
           <label>First player<select id="starter"><option value="random" selected>Random</option><option value="you">You</option><option value="computer">Computer</option></select></label>
         </div>
-        <p class="help-line" id="ai-description">Expert evaluates possible hidden hands and looks further ahead to plan its moves.</p>
+        <p class="help-line" id="ai-description">Hard explores many more possible hands and future exchanges to find stronger moves, adapting to the public cards.</p>
         <label>Lower card rule<select id="lower-rule"><option value="restart" selected>Start a new row with the lower card (default)</option><option value="keep">Keep it in the shared row</option></select></label>
         <p class="help-line">A lower card starts a new row by default, after any damage is applied.</p>
       </section>
@@ -64,14 +64,14 @@
   <section class="game" aria-label="Game">
     <div class="scoreboard">
       <section class="fighter you" aria-label="Your health">
-        <div class="fighter-portrait" aria-hidden="true"><img src="./assets/player.png?v=0.5" alt=""></div><div class="fighter-data">
+        <div class="fighter-portrait" aria-hidden="true"><img src="./assets/player.png?v=0.6" alt=""></div><div class="fighter-data">
         <div class="fighter-head"><span class="fighter-name">YOU</span><span class="fighter-turn" id="you-turn">YOUR TURN</span></div>
         <div class="hp-line"><span class="hp" id="player-hp">20</span><span class="hp-max" id="player-max">/ 20 HP</span></div>
         <div class="health-track" role="progressbar" aria-label="Your health" id="player-health"><div class="health-fill" id="player-bar"></div></div></div>
       </section>
       <div class="versus" aria-hidden="true">VS</div>
       <section class="fighter cpu" aria-label="Opponent health">
-        <div class="fighter-portrait" aria-hidden="true"><img src="./assets/rival.png?v=0.5" alt=""></div><div class="fighter-data">
+        <div class="fighter-portrait" aria-hidden="true"><img src="./assets/rival.png?v=0.6" alt=""></div><div class="fighter-data">
         <div class="fighter-head"><span class="fighter-name">COMPUTER</span><span class="fighter-turn" id="cpu-turn">THINKING</span></div>
         <div class="hp-line"><span class="hp" id="cpu-hp">20</span><span class="hp-max" id="cpu-max">/ 20 HP</span></div>
         <div class="health-track" role="progressbar" aria-label="Opponent health" id="cpu-health"><div class="health-fill" id="cpu-bar"></div></div></div>
@@ -100,7 +100,7 @@
   </section>
   <aside class="sidebar" aria-label="Playtest information">
     <section class="side-panel stats-panel">
-      <div class="side-heading"><h2>Fight stats</h2><span id="difficulty-name">Expert AI</span></div>
+      <div class="side-heading"><h2>Fight stats</h2><span id="difficulty-name">Hard AI</span></div>
       <div class="stat-row header-row"><span></span><span>You</span><span>CPU</span></div>
       <div class="stat-row"><span>Attacks</span><strong id="stat-a0">0</strong><strong id="stat-a1">0</strong></div>
       <div class="stat-row"><span>Counters</span><strong id="stat-c0">0</strong><strong id="stat-c1">0</strong></div>
@@ -133,9 +133,9 @@
     <div><span class="rule-icon dodge">A</span><div><h3>Ace dodge</h3><p>Playing an Ace against any existing attack automatically avoids all damage. Discard the previous row, keep the Ace as the first card of a new row (value 1), and draw normally. No card is recovered. Your opponent responds to the Ace. An opening Ace simply starts the row at 1. If Ace dodges are switched off, Aces follow the normal rank-1 rules.</p></div></div>
   </div>
   <p>Draw back to your chosen hand size after every turn. A recovered card replaces the normal draw. When the deck runs out, shuffle the discard pile. If both are empty, recycle the middle of the row, preserving its first and last cards.</p>
-  <p class="help-line">The computer estimates possible hidden hands and searches future exchanges. It sees only its cards and public information, not your hand or the order of the remaining deck.</p>
+  <p class="help-line">Medium and Hard estimate possible hidden hands and search future exchanges; Easy makes simpler choices. The computer sees only its cards and public information, not your hand or the order of the remaining deck.</p>
   <div class="dialog-actions"><button class="primary" data-close="rules-dialog">Close rules</button></div>
 </dialog>
-<script type="module" src="./app.mjs?v=0.5"></script>
+<script type="module" src="./app.mjs?v=0.6"></script>
 </body>
 </html>

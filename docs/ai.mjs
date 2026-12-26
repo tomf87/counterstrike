@@ -1,6 +1,6 @@
 // Imperfect-information search over complete cards, preserving suits when the
 // blocking rule is active. The live human hand and stock order are never read.
-import {classify} from "./rules.mjs?v=0.5";
+import {classify} from "./rules.mjs?v=0.6";
 const SUITS=["spades","hearts","clubs","diamonds"];
 const DECK=Array.from({length:52},(_,i)=>i);
 const rank=c=>c%13+1;

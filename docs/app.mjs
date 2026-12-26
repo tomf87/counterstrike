@@ -1,13 +1,13 @@
-import {DEFAULTS,createGame,play,chooseAI,outcome,target,first,rank,shortCard,fullCard} from "./engine.mjs?v=0.5";
+import {DEFAULTS,createGame,play,chooseAI,outcome,target,first,rank,shortCard,fullCard} from "./engine.mjs?v=0.6";
+import {makeAIInformation} from "./ai-next.mjs?v=0.6";
 const $=id=>document.getElementById(id);
-const styles={casual:"Casual AI",tactical:"Tactical AI",aggressive:"Aggressive AI",expert:"Expert AI"};
+const styles={easy:"Easy AI",medium:"Medium AI",hard:"Hard AI"};
 const descriptors={
-  casual:"Casual makes more varied, less optimised choices, but tries to avoid a knockout.",
-  tactical:"Tactical searches several moves ahead, balancing damage, counters and saving high cards.",
-  aggressive:"Aggressive searches ahead with an emphasis on high-pressure attacks.",
-  expert:"Expert evaluates possible hidden hands and looks further ahead to plan its moves."
+  easy:"Easy makes less predictable choices and sometimes misses stronger attacks, but avoids an immediate knockout.",
+  medium:"Medium plans ahead, weighing attacks against damage, counters and the cards it saves for later.",
+  hard:"Hard explores many more possible hands and future exchanges to find stronger moves, adapting to the public cards."
 };
-const allowedFields={health:[10,15,20,25,30,40],handSize:[3,4,5,6,7],difficulty:["casual","tactical","aggressive","expert"],starter:["random","you","computer"],lower:["keep","restart"],combo:[true,false],suitBlock:[true,false],aceDodge:[true,false]};
+const allowedFields={health:[10,15,20,25,30,40],handSize:[3,4,5,6,7],difficulty:["easy","medium","hard"],starter:["random","you","computer"],lower:["keep","restart"],combo:[true,false],suitBlock:[true,false],aceDodge:[true,false]};
 function loadSettings(){
   let saved={};
   try{
@@ -20,11 +20,16 @@ function loadSettings(){
   }catch{}
   // Preserve the optional rule selection from v0.3.
   if(typeof saved.combo!=="boolean"&&typeof saved.precision==="boolean")saved.combo=saved.precision;
+  saved.difficulty=({casual:"easy",tactical:"medium",aggressive:"medium",expert:"hard"})[saved.difficulty]??saved.difficulty;
   return Object.fromEntries(Object.entries(DEFAULTS).map(([k,v])=>[k,allowedFields[k].includes(saved[k])?saved[k]:v]));
 }
-let g, timer, startedAt, previousMove;
-function newFight(settings){
+let g, timer, worker, startedAt, previousMove;
+function stopAI(){
   clearTimeout(timer);
+  if(worker){worker.terminate();worker=null;}
+}
+function newFight(settings){
+  stopAI();
   g=createGame(settings);
   previousMove=0;
   $("status").classList.remove("combo-impact");
@@ -133,15 +138,37 @@ function humanPlay(id){
   render();scheduleAI();
 }
 function scheduleAI(){
-  clearTimeout(timer);
+  stopAI();
   if(!g||!$("setup-screen").hidden||g.turn!==1||g.winner!==null)return;
   const game=g;
+  const active=()=>g===game&&$("setup-screen").hidden&&game.turn===1&&game.winner===null;
+  const finish=id=>{
+    if(!active())return;
+    if(id!==null&&play(game,1,id))render();
+  };
   timer=setTimeout(()=>{
-    if(g!==game||!$("setup-screen").hidden)return;
-    const id=chooseAI(g);
-    if(id!==null)play(g,1,id);
-    render();
-  },650);
+    if(!active())return;
+    let w;
+    try{
+      w=new Worker(new URL("./ai-worker.mjs?v=0.6",import.meta.url),{type:"module"});
+      worker=w;
+      const fallback=()=>{
+        if(worker!==w)return;
+        w.terminate();worker=null;
+        if(active())finish(chooseAI(game));
+      };
+      w.onmessage=({data})=>{
+        if(worker!==w)return;
+        if(data.error){fallback();return;}
+        w.terminate();worker=null;finish(data.id);
+      };
+      w.onerror=fallback;
+      w.postMessage({info:makeAIInformation(game)});
+    }catch{
+      if(w)w.terminate();worker=null;
+      if(active())finish(chooseAI(game));
+    }
+  },300);
 }
 $("hand").addEventListener("click",e=>{
   const b=e.target.closest("button[data-card]");
@@ -157,7 +184,7 @@ function showGame(){
   render();window.scrollTo(0,0);$("turn-title").focus({preventScroll:true});scheduleAI();
 }
 function openSettings(){
-  clearTimeout(timer);
+  stopAI();
   populateSettings(g?g.settings:loadSettings());
   $("setup-screen").hidden=false;$("game-screen").hidden=true;$("new-open").hidden=true;
   $("resume").hidden=!g||g.winner!==null;
@@ -177,7 +204,7 @@ $("settings-form").addEventListener("submit",e=>{
   newFight(s);
 });
 $("export").addEventListener("click",()=>{
-  const report={game:"Counterstrike",version:"0.5",startedAt,exportedAt:new Date().toISOString(),settings:g.settings,firstPlayer:actor(g.starter),winner:g.winner===null?null:actor(g.winner),health:{you:g.hp[0],computer:g.hp[1]},moves:g.moves,longestSequence:g.longest,stats:{you:g.stats[0],computer:g.stats[1]},recycling:g.recycling,log:g.log};
+  const report={game:"Counterstrike",version:"0.6",startedAt,exportedAt:new Date().toISOString(),settings:g.settings,firstPlayer:actor(g.starter),winner:g.winner===null?null:actor(g.winner),health:{you:g.hp[0],computer:g.hp[1]},moves:g.moves,longestSequence:g.longest,stats:{you:g.stats[0],computer:g.stats[1]},recycling:g.recycling,log:g.log};
   const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
   const a=document.createElement("a");a.href=url;a.download="counterstrike-"+startedAt.replace(/[:.]/g,"-")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
 });
