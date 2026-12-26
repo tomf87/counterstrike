@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#161a1b">
+<title>Counterstrike — Card combat</title>
+<meta name="description" content="Playtest a two-player card fighting game against a computer opponent.">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark" aria-hidden="true">C<span>⚡</span></span><div><h1>COUNTERSTRIKE</h1><p>Card combat <span>·</span> Playtest 0.1</p></div></div>
+  <div class="top-actions"><button class="secondary" id="rules-open">Rules</button><button class="primary" id="new-open">New fight</button></div>
+</header>
+<main class="game-layout">
+  <section class="game" aria-label="Game">
+    <div class="scoreboard">
+      <section class="fighter you" aria-label="Your health">
+        <div class="fighter-head"><span class="fighter-name">YOU</span><span class="fighter-turn" id="you-turn">YOUR TURN</span></div>
+        <div class="hp-line"><span class="hp" id="player-hp">20</span><span class="hp-max" id="player-max">/ 20 HP</span></div>
+        <div class="health-track" role="progressbar" aria-label="Your health" id="player-health"><div class="health-fill" id="player-bar"></div></div>
+      </section>
+      <div class="versus" aria-hidden="true">VS</div>
+      <section class="fighter cpu" aria-label="Opponent health">
+        <div class="fighter-head"><span class="fighter-name">COMPUTER</span><span class="fighter-turn" id="cpu-turn">THINKING</span></div>
+        <div class="hp-line"><span class="hp" id="cpu-hp">20</span><span class="hp-max" id="cpu-max">/ 20 HP</span></div>
+        <div class="health-track" role="progressbar" aria-label="Opponent health" id="cpu-health"><div class="health-fill" id="cpu-bar"></div></div>
+      </section>
+    </div>
+    <div class="game-status" id="status" role="status" aria-live="polite" aria-atomic="true">
+      <div class="status-main"><span class="status-indicator" aria-hidden="true"></span><div><h2 id="turn-title">Your turn</h2><p id="status-text">Play any card to open the exchange.</p></div></div>
+      <button id="rematch" class="primary" hidden>Rematch</button>
+    </div>
+    <section class="table-surface" aria-labelledby="row-title">
+      <div class="table-header">
+        <div><h2 id="row-title">Attack sequence</h2><p class="table-caption" id="sequence-count">No cards played</p></div>
+        <div class="target-info"><span>Current attack</span><strong id="target-value">—</strong></div>
+      </div>
+      <div class="sequence-window" id="sequence-window" tabindex="0" aria-label="Shared attack sequence"><div id="sequence-row" class="sequence-row"></div></div>
+      <div class="table-footer">
+        <span id="reward" class="reward">Counter reward: —</span>
+        <div class="deck-details"><span><i class="deck-icon" aria-hidden="true"></i> <b id="stock-count">42</b> deck</span><span><i class="discard-icon" aria-hidden="true"></i> <b id="discard-count">0</b> discard</span></div>
+      </div>
+    </section>
+    <section class="hand-panel" aria-labelledby="hand-title">
+      <div class="hand-header"><div><h2 id="hand-title">Your hand <span id="hand-count" class="muted-count">(5)</span></h2><p id="hand-instruction">Choose a card to play</p></div><div class="opponent-hand"><span>Opponent's hand</span><div id="cpu-hand" class="mini-hand" aria-label="5 hidden cards"></div></div></div>
+      <div id="hand" class="hand" aria-label="Cards in your hand"></div>
+      <div class="legend"><span><i class="dot attack-dot"></i> Attack</span><span><i class="dot counter-dot"></i> Counter</span><span><i class="dot damage-dot"></i> Take damage</span></div>
+    </section>
+  </section>
+  <aside class="sidebar" aria-label="Playtest information">
+    <section class="side-panel stats-panel">
+      <div class="side-heading"><h2>Fight stats</h2><span id="difficulty-name">Tactical AI</span></div>
+      <div class="stat-row header-row"><span></span><span>You</span><span>CPU</span></div>
+      <div class="stat-row"><span>Attacks</span><strong id="stat-a0">0</strong><strong id="stat-a1">0</strong></div>
+      <div class="stat-row"><span>Counters</span><strong id="stat-c0">0</strong><strong id="stat-c1">0</strong></div>
+      <div class="stat-row"><span>Damage dealt</span><strong id="stat-d0">0</strong><strong id="stat-d1">0</strong></div>
+      <div class="stat-summary"><span>Moves <strong id="stat-moves">0</strong></span><span>Longest chain <strong id="stat-longest">0</strong></span></div>
+    </section>
+    <section class="side-panel log-panel">
+      <div class="side-heading"><h2>Fight log</h2><button id="export" class="text-button">Export log</button></div>
+      <div id="fight-log" class="fight-log" aria-label="Recent moves"></div>
+    </section>
+    <section class="side-panel test-panel"><div class="side-heading"><h2>Playtest</h2></div><div class="test-row"><span>Starting health</span><strong id="setting-health">20</strong></div><div class="test-row"><span>Hand size</span><strong id="setting-hand">5</strong></div><div class="test-row"><span>Lower card</span><strong id="setting-lower">Stays in row</strong></div><button class="secondary wide" id="settings-open">Change settings</button></section>
+  </aside>
+</main>
+
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <form id="settings-form">
+    <div class="dialog-head"><div><h2 id="settings-title">New fight</h2><p>Adjust the rules before starting another playtest.</p></div><button type="button" class="close-button" data-close="settings-dialog" aria-label="Close">×</button></div>
+    <div class="form-grid">
+      <label>Starting health<select id="starting-health"><option>10</option><option>15</option><option selected>20</option><option>25</option><option>30</option><option>40</option></select></label>
+      <label>Cards in hand<select id="hand-size"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option></select></label>
+      <label>Computer opponent<select id="difficulty"><option value="casual">Casual</option><option value="tactical" selected>Tactical</option><option value="aggressive">Aggressive</option></select></label>
+      <label>First player<select id="starter"><option value="random" selected>Random</option><option value="you">You</option><option value="computer">Computer</option></select></label>
+    </div>
+    <p class="help-line" id="ai-description">Tactical balances immediate damage, counters and saving high cards.</p>
+    <label>Lower card rule<select id="lower-rule"><option value="keep" selected>Keep it in the shared row (original)</option><option value="restart">Start a new row with the lower card (variant)</option></select></label>
+    <p class="help-line">Both options cause damage. Only a successful counter resets the attack value to zero.</p>
+    <div class="dialog-actions"><button type="button" class="secondary" data-close="settings-dialog">Cancel</button><button class="primary" type="submit">Start fight</button></div>
+  </form>
+</dialog>
+<dialog id="rules-dialog" aria-labelledby="rules-title">
+  <div class="dialog-head"><div><h2 id="rules-title">How to play</h2><p>Reduce the computer's health to zero.</p></div><button class="close-button" data-close="rules-dialog" aria-label="Close">×</button></div>
+  <p>Both players take turns adding one card to a single shared row. An opening card can be any value. Aces are 1, Jacks 11, Queens 12 and Kings 13. Suits do not matter.</p>
+  <div class="rules-list">
+    <div><span class="rule-icon attack">↑</span><div><h3>Higher — attack</h3><p>Increase the attack value. No damage is dealt.</p></div></div>
+    <div><span class="rule-icon counter">=</span><div><h3>Equal — counter</h3><p>Return the first card in the shared row to your hand, regardless of who played it. Discard every other card in the row. Your opponent opens the next exchange.</p></div></div>
+    <div><span class="rule-icon damage">↓</span><div><h3>Lower — take damage</h3><p>Lose health equal to the difference. Your card becomes the new attack value and stays in the row, unless you have enabled the optional restart rule.</p></div></div>
+  </div>
+  <p>Draw back to your chosen hand size after every turn. A recovered card replaces the normal draw. When the deck runs out, shuffle the discard pile. If both are empty, recycle the middle of the row, preserving its first and last cards.</p>
+  <p class="help-line">The computer uses a local decision-making algorithm. It sees only its cards and public information, not your hand.</p>
+  <div class="dialog-actions"><button class="primary" data-close="rules-dialog">Back to fight</button></div>
+</dialog>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>

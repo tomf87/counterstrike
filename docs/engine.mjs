@@ -1,0 +1,126 @@
+export const SUITS = [
+  { name: "spades", symbol: "♠", colour: "black" },
+  { name: "hearts", symbol: "♥", colour: "red" },
+  { name: "clubs", symbol: "♣", colour: "black" },
+  { name: "diamonds", symbol: "♦", colour: "red" }
+];
+export const DEFAULTS = { health: 20, handSize: 5, difficulty: "tactical", starter: "random", lower: "keep" };
+export const rank = c => ({1:"A",11:"J",12:"Q",13:"K"}[c.value] || String(c.value));
+export const shortCard = c => rank(c) + c.symbol;
+export const fullCard = c => ({1:"Ace",11:"Jack",12:"Queen",13:"King"}[c.value] || c.value) + " of " + c.suit;
+export const makeDeck = () => SUITS.flatMap(s => Array.from({length:13}, (_,i)=>({
+  id: s.name+"-"+(i+1), value:i+1, suit:s.name, symbol:s.symbol, colour:s.colour
+})));
+export function shuffle(cards, rng=Math.random) {
+  const a = [...cards];
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1)); [a[i],a[j]]=[a[j],a[i]];}
+  return a;
+}
+export function createGame(settings={},rng=Math.random) {
+  const o = {...DEFAULTS,...settings};
+  const deck=shuffle(makeDeck(),rng);
+  const hands=[deck.splice(0,o.handSize),deck.splice(0,o.handSize)];
+  const turn=o.starter==="you"?0:o.starter==="computer"?1:Math.floor(rng()*2);
+  return { settings:o, stock:deck, discard:[], row:[], hands, hp:[o.health,o.health], turn, starter:turn,
+    winner:null, moves:0, longest:0, log:[], recycling:0, stats:[{attacks:0,counters:0,damage:0},{attacks:0,counters:0,damage:0}] };
+}
+export const target = g => g.row.at(-1)?.card.value ?? 0;
+export const first = g => g.row[0]?.card ?? null;
+export function outcome(g,card) {
+  const previous=target(g);
+  if(!previous)return {type:"open", damage:0};
+  if(card.value>previous)return {type:"attack",damage:0};
+  if(card.value===previous)return {type:"counter",damage:0};
+  return {type:"damage",damage:previous-card.value};
+}
+function refill(g,who,rng) {
+  let recycled=0;
+  while(g.hands[who].length<g.settings.handSize){
+    if(!g.stock.length){
+      if(g.discard.length) {g.stock=shuffle(g.discard,rng);g.discard=[];}
+      else if(g.row.length>2){
+        g.stock=shuffle(g.row.splice(1,g.row.length-2).map(e=>e.card),rng);
+        recycled=g.stock.length;
+        g.recycling++;
+      } else break;
+    }
+    g.hands[who].push(g.stock.pop());
+  }
+  return recycled;
+}
+export function play(g,who,cardId,rng=Math.random) {
+  if(g.winner!==null || g.turn!==who) return null;
+  const index=g.hands[who].findIndex(c=>c.id===cardId);
+  if(index===-1)return null;
+  let card=g.hands[who][index];
+  const prior=target(g), result=outcome(g,card);
+  g.hands[who].splice(index,1);
+  g.moves++;
+  g.row.push({card,player:who,move:g.moves});
+  g.longest=Math.max(g.longest,g.row.length);
+  let recovered=null;
+  if(result.type==="counter"){
+    recovered=g.row.shift().card;
+    g.hands[who].push(recovered);
+    g.discard.push(...g.row.map(e=>e.card));
+    g.row=[];
+    g.stats[who].counters++;
+  }else if(result.type==="damage"){
+    g.hp[who]=Math.max(0,g.hp[who]-result.damage);
+    g.stats[1-who].damage+=result.damage;
+    if(g.settings.lower==="restart"){
+      const latest=g.row.pop();
+      g.discard.push(...g.row.map(e=>e.card));
+      g.row=[latest];
+    }
+  }else{
+    g.stats[who].attacks++;
+  }
+  if(g.hp[who]===0)g.winner=1-who;
+  const recycled=g.winner===null?refill(g,who,rng):0;
+  const event={move:g.moves,player:who,card,prior,type:result.type,damage:result.damage,recovered,hp:[...g.hp],rowLength:g.row.length,recycled};
+  g.log.push(event);
+  if(g.winner===null)g.turn=1-who;
+  return event;
+}
+export function chooseAI(g,rng=Math.random) {
+  const hand=g.hands[1];
+  if(!hand.length)return null;
+  const style=g.settings.difficulty;
+  if(style==="casual" && rng()<0.58){
+    const safe=hand.filter(c=>outcome(g,c).damage<g.hp[1]);
+    const pool=safe.length?safe:hand;
+    return pool[Math.floor(rng()*pool.length)].id;
+  }
+  // Only use public cards and the AI's own hand. Estimate unknown human hands
+  // from the remaining rank distribution, not the real hand or draw order.
+  const known=new Set([...hand,...g.row.map(e=>e.card),...g.discard].map(c=>c.id));
+  const unknown=makeDeck().filter(c=>!known.has(c.id));
+  const possibleHands=Array.from({length:72},()=>shuffle(unknown,rng).slice(0,g.hands[0].length));
+  const pressure=style==="aggressive"?2.2:1.25;
+  const saving=style==="aggressive"?0.08:0.18;
+  let top=-Infinity, best=hand[0];
+  for(const c of hand){
+    const o=outcome(g,c);
+    let score=-o.damage*(g.hp[1]<7?2.7:1.8)-c.value*saving;
+    if(o.damage>=g.hp[1])score-=1000;
+    if(o.type==="counter"){
+      score+=0.65+(first(g)?.value||1)*saving;
+    }else{
+      const reward=g.row.length && !(o.type==="damage" && g.settings.lower==="restart") ? first(g).value : c.value;
+      let impact=0;
+      for(const h of possibleHands){
+        if(h.some(x=>x.value===c.value)) {impact-=0.12+reward*0.035;continue;}
+        if(h.some(x=>x.value>c.value))continue;
+        const max=Math.max(0,...h.map(x=>x.value));
+        const damage=c.value-max;
+        impact+=damage+(damage>=g.hp[0]?12:0);
+      }
+      score+=pressure*impact/possibleHands.length;
+      if(o.type==="damage")score-=0.22;
+    }
+    score+=(rng()-0.5)*0.13;
+    if(score>top){top=score;best=c;}
+  }
+  return best.id;
+}
