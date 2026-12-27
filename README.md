@@ -30,13 +30,18 @@ Run node test.mjs to test the rules and simulate games. No dependencies are requ
 - bench.mjs: historical v0.2 seeded AI comparison
 - benchmarks/compare.mjs: v0.6 paired-deal comparison with the original Expert and alternative strategies
 
-## Rules and optional rules (unchanged in v0.6)
+## Rules and optional rules (v0.7)
 
 Every session starts with the configuration screen. Lower cards start a new row by default, discarding the previous cards after any damage is applied. The old keep-row rule is still available. The additional rules can be toggled individually:
 
-- Combo attacks: exactly one rank higher than a non-empty row deals 1 damage to the opponent.
-- Matching-suit blocks: lower card of the same suit reduces damage taken by 2, minimum 0.
+- Combo attacks: exactly one rank in the current attack direction than a non-empty row deals 1 damage to the opponent.
+- Matching-suit blocks: a wrong-direction card of the same suit reduces damage taken by 2, minimum 0.
 - Ace dodges (on by default): an Ace played into a non-empty row automatically avoids damage, discards the previous row, and becomes the first card of a new row at rank 1. No card is recovered; the player draws normally. An opening Ace opens at rank 1. With the toggle off, an Ace follows normal rank-1 rules.
+
+- Reversal counters (off by default): matching the previous card's rank switches the direction of the ongoing chain; the row stays intact and no card is recovered. Match again to restore the original direction. Combos and blocks follow the current direction; Ace dodges still take precedence. Every fresh row starts ascending.
+- Chain rewards (off by default): when a wrong-direction play costs its player positive health and ends a chain, the other player may exchange any card in their hand for one of the cards in the completed chain. The failed attack card opens the next row and is not available. Both exchanged cards are public. Claiming or skipping a reward is free and does not consume a turn. A zero-damage block, dodge or knockout offers no reward. With reversal counters off, the original matching-rank counter reward is unchanged. This variant requires the new-row rule and automatically selects it.
+
+Both new switches are independent of each other. The AI's simulations use the same directional classifier and model reward exchanges using the winning player's own cards and the public chain. The actual opponent's hidden hand and stock order are not available to it. The old benchmark AI remains a reference for the pre-v0.7 rules. Fight logs record reversals, chain wins, and accepted or skipped swaps.
 
 Combo attack was named precision attack in v0.3; the saved toggle is migrated automatically. Its game mechanic is unchanged.
 
@@ -89,5 +94,7 @@ Final validation on paired 10-health, five-card deals (half with the default rul
 | Hard vs highest-safe-card | 9/12 (75%) |
 
 Easy is distinctly less difficult; the new Hard is directionally stronger in this sample, but the measured improvement over previous Expert is modest and Medium tied rather than clearly exceeding it. More player logs and larger validation runs are needed to establish a confident rank order. All results, including these limitations, are retained in `benchmarks/results-v06.json`. The engine also passed 432 rule-integrity simulations spanning all eight combinations of the optional rules, plus deterministic hidden-information and tactical safety tests.
+
+v0.7 passed 624 simulated matches (240 baseline and 384 across all 32 combinations of optional rules), including card-conservation checks before and after rewards and scripted reversal, damage, Ace, exchange and hidden-information checks. This validates rule interactions, not whether the new rules improve competitive balance.
 
 GitHub Pages serves the docs directory from the default branch; the local opponent requires no external service or API key.

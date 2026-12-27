@@ -1,7 +1,7 @@
 // Fair information-set policy and stochastic look-ahead. Card identities are
 // 0..51. Only publicInformation is carried across the real game boundary.
-import {classify} from "./rules.mjs?v=0.6";
-import {publicInformation} from "./ai.mjs?v=0.6";
+import {classify} from "./rules.mjs?v=0.7";
+import {publicInformation,recoveredCards} from "./ai.mjs?v=0.7";
 const SUITS=["spades","hearts","clubs","diamonds"];
 const VAL=Array.from({length:52},(_,c)=>c%13+1);
 const SUIT=Array.from({length:52},(_,c)=>Math.floor(c/13));
@@ -9,19 +9,20 @@ const ID=c=>SUITS[SUIT[c]]+"-"+VAL[c];
 function random(s){s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed/4294967296;}
 function shuffle(a,rng){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 const isAce=c=>VAL[c]===1;
-const OPEN=0,ATTACK=1,COMBO=2,COUNTER=3,DAMAGE=4,BLOCK=5,DODGE=6;
-const TYPES={open:OPEN,attack:ATTACK,combo:COMBO,counter:COUNTER,damage:DAMAGE,block:BLOCK,dodge:DODGE};
+const OPEN=0,ATTACK=1,COMBO=2,COUNTER=3,DAMAGE=4,BLOCK=5,DODGE=6,REVERSE=7;
+const TYPES={open:OPEN,attack:ATTACK,combo:COMBO,counter:COUNTER,damage:DAMAGE,block:BLOCK,dodge:DODGE,reverse:REVERSE};
 const cache=new Map();
 function rules(settings){
- const key=[settings.combo,settings.suitBlock,settings.aceDodge].join();
+ const key=[settings.combo,settings.suitBlock,settings.aceDodge,settings.reversal].join();
  if(cache.has(key))return cache.get(key);
- const mat=Array.from({length:53},(_,a)=>Array.from({length:52},(_,b)=>{
-  const o=classify(settings,a===52?0:VAL[a],a===52?-1:SUIT[a],VAL[b],SUIT[b]);return {t:TYPES[o.type],damage:o.damage};
- }));
+ const mat=[1,-1].map(direction=>Array.from({length:53},(_,a)=>Array.from({length:52},(_,b)=>{
+  const o=classify(settings,a===52?0:VAL[a],a===52?-1:SUIT[a],VAL[b],SUIT[b],direction);return {t:TYPES[o.type],damage:o.damage};
+ })));
  cache.set(key,mat);return mat;
 }
 function current(s){return s.row.at(-1)??52;}
-function outcome(s,c){return s.mat[current(s)][c];}
+const dirIndex=d=>d===-1?1:0;
+function outcome(s,c){return s.mat[dirIndex(s.direction)][current(s)][c];}
 function refill(s,p){
  while(s.hands[p].length<s.handSize){
   if(!s.stock.length){
@@ -36,9 +37,20 @@ function apply(s,c){
  const p=s.turn,q=1-p,o=outcome(s,c),h=s.hands[p];
  h.splice(h.indexOf(c),1);s.row.push(c);
  s.known[p]=s.known[p].filter(x=>x!==c);
- if(o.t===COUNTER){const a=s.row.shift();h.push(a);s.known[p].push(a);s.discard.push(...s.row);s.row=[];}
+ if(o.t===COUNTER){const a=s.row.shift();h.push(a);s.known[p].push(a);s.discard.push(...s.row);s.row=[];s.direction=1;}
+ else if(o.t===REVERSE)s.direction=-s.direction;
  else if(o.t===DODGE||((o.t===DAMAGE||o.t===BLOCK)&&s.settings.lower==="restart")){
-  s.discard.push(...s.row.slice(0,-1));s.row=[c];
+  const offers=s.row.slice(0,-1);s.row=[c];s.direction=1;
+  if(s.settings.chainRewards&&o.t!==DODGE&&o.damage>0&&o.damage<s.hp[p]&&offers.length){
+   const trade=bestRewardTrade(s.hands[q],offers,s.settings,s.mat,c,1,s.hp[q]);
+   if(trade){
+    s.hands[q][trade.j]=offers[trade.i];
+    s.known[q]=s.known[q].filter(x=>x!==trade.discarded);
+    s.known[q].push(trade.taken);s.discard.push(trade.discarded);
+    offers.splice(trade.i,1);
+   }
+  }
+  s.discard.push(...offers);
  }
  if(o.t===COMBO){s.hp[q]-=o.damage;if(s.hp[q]<=0){s.winner=p;return s;}}
  if(o.t===DAMAGE||o.t===BLOCK){s.hp[p]-=o.damage;if(s.hp[p]<=0){s.winner=q;return s;}}
@@ -48,13 +60,23 @@ function copy(s){return {...s,hands:s.hands.map(h=>h.slice()),known:s.known.map(
 function sampled(info,rng,mat){
  const cards=shuffle(info.unseen.slice(),rng);
  const human=info.humanKnown.concat(cards.splice(0,info.unknownInHand));
- return {hands:[human,info.own.slice()],known:[info.humanKnown.slice(),(info.ownKnown||[]).slice()],row:info.row.slice(),discard:info.discard.slice(),stock:cards,hp:info.hp.slice(),turn:1,handSize:info.handSize,settings:info.settings,mat,seed:(rng()*4294967296)>>>0,winner:null};
+ return {hands:[human,info.own.slice()],known:[info.humanKnown.slice(),(info.ownKnown||[]).slice()],row:info.row.slice(),direction:info.direction??1,discard:info.discard.slice(),stock:cards,hp:info.hp.slice(),turn:1,handSize:info.handSize,settings:info.settings,mat,seed:(rng()*4294967296)>>>0,winner:null};
 }
 function cost(c,settings){
- const v=VAL[c];
- return settings.aceDodge&&v===1?3.0:0.095*v+.008*v*v;
+ const v=settings.reversal?Math.max(VAL[c],14-VAL[c]):VAL[c];
+ return settings.aceDodge&&isAce(c)?3.0:0.095*v+.008*v*v;
 }
 function handValue(hand,settings){
+ if(settings.reversal){
+  let high=0,low=0,sum=0,ace=0,mask=0,div=0;
+  for(const c of hand){
+   const v=VAL[c];if(settings.aceDodge&&v===1){ace++;sum+=1.4;continue;}
+   high=Math.max(high,v);low=Math.max(low,14-v);
+   const edge=Math.max(v,14-v);sum+=.065*edge+.006*edge*edge;
+   if(!(mask&(1<<v))){mask|=1<<v;div++;}
+  }
+  return sum+.17*(high+low)+Math.min(ace,1)*1.8+Math.max(0,ace-1)*.8+div*.06;
+ }
  let best=0,second=0,sum=0,ace=0,div=0,mask=0;
  for(const c of hand){
   const v=VAL[c];
@@ -64,6 +86,33 @@ function handValue(hand,settings){
   if(!(mask&(1<<v))){mask|=1<<v;div++;}
  }
  return sum+.17*best+.055*second+Math.min(ace,1)*1.8+Math.max(0,ace-1)*.8+div*.06;
+}
+// A reward is a public one-for-one exchange, not a new draw. Evaluate the
+// immediate response to the fresh row, plus the remaining defensive reserve.
+function bestRewardTrade(hand,offers,settings,mat,target,direction,hp){
+ if(!hand.length||!offers.length)return null;
+ const outcomes=mat[dirIndex(direction)][target];
+ const value=h=>{
+  let min=Infinity,combo=false;
+  for(const c of h){const o=outcomes[c];min=Math.min(min,o.t===COMBO?0:o.damage);combo=combo||o.t===COMBO;}
+  return handValue(h,settings)-2.4*min-(min>=hp?100:0)+(combo?.35:0);
+ };
+ let best=value(hand)+.025,trade=null;
+ const trial=hand.slice();
+ for(let i=0;i<offers.length;i++){
+  for(let j=0;j<hand.length;j++){
+   trial[j]=offers[i];const score=value(trial);trial[j]=hand[j];
+   if(score>best){best=score;trade={i,j,taken:offers[i],discarded:hand[j]};}
+  }
+ }
+ return trade;
+}
+const code=c=>SUITS.indexOf(c.suit)*13+c.value-1;
+export function chooseAIReward(g,who=1){
+ const pending=g.pendingReward;
+ if(!pending||pending.player!==who)return null;
+ const trade=bestRewardTrade(g.hands[who].map(code),pending.cards.map(code),g.settings,rules(g.settings),code(g.row.at(-1).card),g.direction,g.hp[who]);
+ return trade?{takeId:ID(trade.taken),discardId:ID(trade.discarded)}:null;
 }
 function pressureTable(settings,mat){
  // Expected defensive cost from independent random 52-card draws. It includes
@@ -87,8 +136,8 @@ function pressureTable(settings,mat){
 }
 const pCache=new Map();
 function pressure(settings,mat){
- const k=[settings.combo,settings.suitBlock,settings.aceDodge].join();
- if(!pCache.has(k))pCache.set(k,pressureTable(settings,mat));return pCache.get(k);
+ const k=[settings.combo,settings.suitBlock,settings.aceDodge,settings.reversal].join();
+ if(!pCache.has(k))pCache.set(k,mat.map(m=>pressureTable(settings,m)));return pCache.get(k);
 }
 function counterChance(r,h){return 1-Math.pow(r===1?1-4/52:1-3/51,h);}
 const PRESETS={
@@ -114,7 +163,9 @@ function policyScores(s,params,noise=0,exact=false){
  const base=handValue(hand,set);
  let best=-Infinity,bestCard=hand[0],scores=[];
  for(const c of hand){
-  const o=s.mat[t][c],v=VAL[c],newFirst=o.t===COUNTER?s.row[0]:(o.t===DODGE||((o.t===DAMAGE||o.t===BLOCK)&&set.lower==="restart")||t===52)?c:s.row[0];
+  const o=outcome(s,c),v=VAL[c],newFirst=o.t===COUNTER?s.row[0]:(o.t===DODGE||((o.t===DAMAGE||o.t===BLOCK)&&set.lower==="restart")||t===52)?c:s.row[0];
+  const restart=o.t===DODGE||o.t===COUNTER||((o.t===DAMAGE||o.t===BLOCK)&&set.lower==="restart");
+  const nextDir=o.t===REVERSE?-s.direction:restart?1:s.direction;
   let score=0;
   if(o.t===COMBO&&o.damage>=qHP)score=10000;
   else if((o.t===DAMAGE||o.t===BLOCK)&&o.damage>=pHP)score=-10000+v*.01;
@@ -123,21 +174,21 @@ function policyScores(s,params,noise=0,exact=false){
    if(o.t===COUNTER)remainder.push(newFirst);
    const reserve=handValue(remainder,set)-base+(o.t===COUNTER?0:1.1);
    score+=reserveW*reserve;
-   if(o.t===DAMAGE||o.t===BLOCK)score-=damageW*o.damage*damageScale;
+   if(o.t===DAMAGE||o.t===BLOCK){score-=damageW*o.damage*damageScale;if(set.chainRewards&&o.damage>0)score-=.35;}
    if(o.t===COMBO)score+=comboW*oppScale;
    if(o.t===COUNTER){
     score-=openW;
     score+=counterW*(cost(newFirst,set)-cost(c,set))*.33;
    }else{
-    let pressureCost=table[h][c];
+    let pressureCost=table[dirIndex(nextDir)][h][c];
     for(const known of s.known[q]){
-     const response=s.mat[c][known];
+     const response=s.mat[dirIndex(nextDir)][c][known];
      let cap=response.t===COMBO?-.65:response.damage+.34*cost(known,set);
      if(response.t===COUNTER)cap=Math.max(-.8,.25*cost(known,set)-.3*cost(newFirst,set));
      pressureCost=Math.min(pressureCost,cap);
     }
     score+=pressureW*pressureCost*oppScale;
-    if(!set.aceDodge||v!==1){
+    if(!set.reversal&&(!set.aceDodge||v!==1)){
      const rewardCost=cost(newFirst,set);
      score-=counterW*counterChance(v,h)*(rewardCost-.8);
     }
@@ -145,9 +196,9 @@ function policyScores(s,params,noise=0,exact=false){
    }
    // Vulnerability after using a key defence. An unknown draw can help, but
    // cannot repair an empty reserve reliably.
-   let top=0,hasAce=false;
-   for(const a of remainder){top=Math.max(top,VAL[a]);if(set.aceDodge&&isAce(a))hasAce=true;}
-   const gap=hasAce?0:Math.max(0,12-top);
+   let top=0,bottom=14,hasAce=false;
+   for(const a of remainder){top=Math.max(top,VAL[a]);bottom=Math.min(bottom,VAL[a]);if(set.aceDodge&&isAce(a))hasAce=true;}
+   const gap=hasAce?0:set.reversal?Math.max(0,12-top, bottom-2)*.75:Math.max(0,12-top);
    score-=riskW*gap*.20*damageScale;
    // A counter with a low recovered card is not a free draw.
    if(o.t===COUNTER&&pHP<=6&&!hasAce)score-=riskW*.22*gap;
@@ -158,13 +209,9 @@ function policyScores(s,params,noise=0,exact=false){
  }
  return {bestCard,scores};
 }
-function ownKnown(g,player){
- const known=new Set();
- for(const e of g.log){if(e.player!==player)continue;known.delete(e.card.suit?SUITS.indexOf(e.card.suit)*13+e.card.value-1:0);if(e.recovered)known.add(SUITS.indexOf(e.recovered.suit)*13+e.recovered.value-1);}
- return [...known];
-}
+function ownKnown(g,player){return recoveredCards(g,player).map(code);}
 function infoState(info,mat){
- return {hands:[null,info.own],known:[info.humanKnown,info.ownKnown],row:info.row,discard:info.discard,hp:info.hp,turn:1,settings:info.settings,mat,handSize:info.handSize,seed:0};
+ return {hands:[null,info.own],known:[info.humanKnown,info.ownKnown],row:info.row,direction:info.direction??1,discard:info.discard,hp:info.hp,turn:1,settings:info.settings,mat,handSize:info.handSize,seed:0};
 }
 function actionList(info){const seen=new Set();return info.own.filter(c=>{const key=info.settings.suitBlock?c:VAL[c];if(seen.has(key))return false;seen.add(key);return true;});}
 function heuristicFromInfo(info,rng,params=PRESETS.balance,noise=0){
@@ -179,7 +226,7 @@ function recentEvidence(g){
   const e=g.log[i];if(e.player!==0)continue;
   if(["damage","block"].includes(e.type)&&e.damage>0&&e.prior>0){
    const prev=g.log[i-1]?.card;
-   evidence.push({age,damage:e.damage,prior:e.prior,suit:prev?SUITS.indexOf(prev.suit):-1,played:e.card.value});
+   evidence.push({age,damage:e.damage,prior:e.prior,suit:e.priorSuit?SUITS.indexOf(e.priorSuit):prev?SUITS.indexOf(prev.suit):-1,direction:e.priorDirection??1,played:e.card.value});
   }
   age++;
  }
@@ -194,7 +241,7 @@ function worldWeight(world,info){
    // not present then. Earlier cards become progressively less certain.
    if(e.age===0&&i===cards.length-1)continue;
    const retained=Math.pow(Math.max(.1,1-1/h),e.age);
-   const alt=classify(info.settings,e.prior,e.suit,VAL[c],SUIT[c]);
+   const alt=classify(info.settings,e.prior,e.suit,VAL[c],SUIT[c],e.direction);
    const improvement=e.damage-(alt.damagesOpponent?0:alt.damage);
    if(improvement>=1){
     const severity=(info.settings.aceDodge&&isAce(c))?.76:Math.min(.77,improvement*(e.damage>=3?.18:.075));

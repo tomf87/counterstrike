@@ -6,18 +6,18 @@
 <meta name="theme-color" content="#141324">
 <title>Counterstrike — Card combat</title>
 <meta name="description" content="Playtest a two-player card fighting game against a computer opponent.">
-<link rel="stylesheet" href="./style.css?v=0.6">
+<link rel="stylesheet" href="./style.css?v=0.7">
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brand-mark" aria-hidden="true">C</span><div><h1>COUNTERSTRIKE</h1><p>Card combat <span>·</span> Playtest 0.6</p></div></div>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">C</span><div><h1>COUNTERSTRIKE</h1><p>Card combat <span>·</span> Playtest 0.7</p></div></div>
   <div class="top-actions"><button class="secondary" id="rules-open">Rules</button><button class="primary" id="new-open" hidden>New fight</button></div>
 </header>
 <main id="setup-screen" class="setup-screen" aria-labelledby="settings-title">
   <div class="setup-heading">
     <div class="hero-art" aria-hidden="true"></div>
-    <img class="hero-fighter hero-player" src="./assets/player.png?v=0.6" alt="" aria-hidden="true">
-    <img class="hero-fighter hero-rival" src="./assets/rival.png?v=0.6" alt="" aria-hidden="true">
+    <img class="hero-fighter hero-player" src="./assets/player.png?v=0.7" alt="" aria-hidden="true">
+    <img class="hero-fighter hero-rival" src="./assets/rival.png?v=0.7" alt="" aria-hidden="true">
     <div class="hero-copy"><h2 id="settings-title" tabindex="-1">Configure your fight</h2><p>Choose your opponent, starting conditions and optional rules.</p></div>
   </div>
   <form id="settings-form">
@@ -31,26 +31,37 @@
           <label>First player<select id="starter"><option value="random" selected>Random</option><option value="you">You</option><option value="computer">Computer</option></select></label>
         </div>
         <p class="help-line" id="ai-description">Hard explores many more possible hands and future exchanges to find stronger moves, adapting to the public cards.</p>
-        <label>Lower card rule<select id="lower-rule"><option value="restart" selected>Start a new row with the lower card (default)</option><option value="keep">Keep it in the shared row</option></select></label>
-        <p class="help-line">A lower card starts a new row by default, after any damage is applied.</p>
+        <label>Wrong-direction card rule<select id="lower-rule"><option value="restart" selected>Start a new row with that card (default)</option><option value="keep">Keep it in the shared row</option></select></label>
+        <p class="help-line">A card played against the current direction starts a new row by default, after damage is applied.</p>
+        <p class="help-line reward-note" id="reward-note" hidden>Chain rewards require a new row when an attack fails.</p>
       </section>
       <section class="setup-panel" aria-labelledby="variants-title">
         <h3 id="variants-title">Experimental rules</h3>
         <p class="setup-panel-intro">Enable any combination. Ace dodges are on by default.</p>
         <label class="rule-option">
           <span class="rule-option-icon combo" aria-hidden="true">+1</span>
-          <span class="rule-option-text"><strong id="combo-label">Combo attacks</strong><span id="combo-desc">Play exactly one rank higher to deal 1 damage to your opponent. Opening cards are exempt.</span></span>
+          <span class="rule-option-text"><strong id="combo-label">Combo attacks</strong><span id="combo-desc">Play exactly one rank in the attack direction to deal 1 damage to your opponent. Opening cards are exempt.</span></span>
           <input type="checkbox" role="switch" id="combo" aria-labelledby="combo-label" aria-describedby="combo-desc">
         </label>
         <label class="rule-option">
           <span class="rule-option-icon block" aria-hidden="true">♠</span>
-          <span class="rule-option-text"><strong id="block-label">Matching-suit blocks</strong><span id="block-desc">Play a lower card of the same suit to reduce damage taken by 2, to a minimum of zero.</span></span>
+          <span class="rule-option-text"><strong id="block-label">Matching-suit blocks</strong><span id="block-desc">Play against the attack direction with the same suit to reduce damage taken by 2, to a minimum of zero.</span></span>
           <input type="checkbox" role="switch" id="suit-block" aria-labelledby="block-label" aria-describedby="block-desc">
         </label>
         <label class="rule-option">
           <span class="rule-option-icon dodge" aria-hidden="true">A</span>
           <span class="rule-option-text"><strong id="dodge-label">Ace dodges</strong><span id="dodge-desc">An Ace automatically avoids damage and starts a new row at 1. No card is recovered.</span></span>
           <input type="checkbox" role="switch" id="ace-dodge" checked aria-labelledby="dodge-label" aria-describedby="dodge-desc">
+        </label>
+        <label class="rule-option">
+          <span class="rule-option-icon reverse" aria-hidden="true">↕</span>
+          <span class="rule-option-text"><strong id="reversal-label">Reversal counters</strong><span id="reversal-desc">Match the rank to reverse the attack direction without clearing the chain. Match again to reverse it back.</span></span>
+          <input type="checkbox" role="switch" id="reversal" aria-labelledby="reversal-label" aria-describedby="reversal-desc">
+        </label>
+        <label class="rule-option">
+          <span class="rule-option-icon chain" aria-hidden="true">⇄</span>
+          <span class="rule-option-text"><strong id="chain-label">Chain rewards</strong><span id="chain-desc">When your opponent takes damage and starts a new row, exchange a card in your hand for any card from the completed chain.</span></span>
+          <input type="checkbox" role="switch" id="chain-rewards" aria-labelledby="chain-label" aria-describedby="chain-desc">
         </label>
       </section>
     </div>
@@ -64,14 +75,14 @@
   <section class="game" aria-label="Game">
     <div class="scoreboard">
       <section class="fighter you" aria-label="Your health">
-        <div class="fighter-portrait" aria-hidden="true"><img src="./assets/player.png?v=0.6" alt=""></div><div class="fighter-data">
+        <div class="fighter-portrait" aria-hidden="true"><img src="./assets/player.png?v=0.7" alt=""></div><div class="fighter-data">
         <div class="fighter-head"><span class="fighter-name">YOU</span><span class="fighter-turn" id="you-turn">YOUR TURN</span></div>
         <div class="hp-line"><span class="hp" id="player-hp">20</span><span class="hp-max" id="player-max">/ 20 HP</span></div>
         <div class="health-track" role="progressbar" aria-label="Your health" id="player-health"><div class="health-fill" id="player-bar"></div></div></div>
       </section>
       <div class="versus" aria-hidden="true">VS</div>
       <section class="fighter cpu" aria-label="Opponent health">
-        <div class="fighter-portrait" aria-hidden="true"><img src="./assets/rival.png?v=0.6" alt=""></div><div class="fighter-data">
+        <div class="fighter-portrait" aria-hidden="true"><img src="./assets/rival.png?v=0.7" alt=""></div><div class="fighter-data">
         <div class="fighter-head"><span class="fighter-name">COMPUTER</span><span class="fighter-turn" id="cpu-turn">THINKING</span></div>
         <div class="hp-line"><span class="hp" id="cpu-hp">20</span><span class="hp-max" id="cpu-max">/ 20 HP</span></div>
         <div class="health-track" role="progressbar" aria-label="Opponent health" id="cpu-health"><div class="health-fill" id="cpu-bar"></div></div></div>
@@ -83,7 +94,7 @@
     </div>
     <section class="table-surface" aria-labelledby="row-title">
       <div class="table-header">
-        <div><h2 id="row-title">Attack sequence</h2><p class="table-caption" id="sequence-count">No cards played</p></div>
+        <div><h2 id="row-title">Attack sequence</h2><p class="table-caption" id="sequence-count">No cards played</p><div id="direction" class="direction-badge" hidden></div></div>
         <div class="target-info"><span>Current attack</span><strong id="target-value">—</strong></div>
       </div>
       <div class="sequence-window" id="sequence-window" tabindex="0" aria-label="Shared attack sequence"><div id="sequence-row" class="sequence-row"></div></div>
@@ -95,7 +106,7 @@
     <section class="hand-panel" aria-labelledby="hand-title">
       <div class="hand-header"><div><h2 id="hand-title">Your hand <span id="hand-count" class="muted-count">(5)</span></h2><p id="hand-instruction">Choose a card to play</p></div><div class="opponent-hand"><span>Opponent's hand</span><div id="cpu-hand" class="mini-hand" aria-label="5 hidden cards"></div></div></div>
       <div id="hand" class="hand" aria-label="Cards in your hand"></div>
-      <div class="legend"><span><i class="dot attack-dot"></i> Attack</span><span><i class="dot counter-dot"></i> Counter</span><span><i class="dot damage-dot"></i> Take damage</span><span id="legend-combo" hidden><i class="dot combo-dot"></i> Combo: 1 damage</span><span id="legend-block" hidden><i class="dot block-dot"></i> Block</span><span id="legend-dodge" hidden><i class="dot dodge-dot"></i> Dodge</span></div>
+      <div class="legend"><span><i class="dot attack-dot"></i> Attack</span><span><i class="dot counter-dot"></i> <span id="counter-legend-label">Counter</span></span><span><i class="dot damage-dot"></i> Take damage</span><span id="legend-combo" hidden><i class="dot combo-dot"></i> Combo: 1 damage</span><span id="legend-block" hidden><i class="dot block-dot"></i> Block</span><span id="legend-dodge" hidden><i class="dot dodge-dot"></i> Dodge</span></div>
     </section>
   </section>
   <aside class="sidebar" aria-label="Playtest information">
@@ -103,10 +114,12 @@
       <div class="side-heading"><h2>Fight stats</h2><span id="difficulty-name">Hard AI</span></div>
       <div class="stat-row header-row"><span></span><span>You</span><span>CPU</span></div>
       <div class="stat-row"><span>Attacks</span><strong id="stat-a0">0</strong><strong id="stat-a1">0</strong></div>
-      <div class="stat-row"><span>Counters</span><strong id="stat-c0">0</strong><strong id="stat-c1">0</strong></div>
+      <div class="stat-row"><span id="counter-stat-label">Counters</span><strong id="stat-c0">0</strong><strong id="stat-c1">0</strong></div>
       <div class="stat-row" id="stat-combo-row" hidden><span>Combo attacks</span><strong id="stat-p0">0</strong><strong id="stat-p1">0</strong></div>
       <div class="stat-row" id="stat-block-row" hidden><span>Blocks</span><strong id="stat-b0">0</strong><strong id="stat-b1">0</strong></div>
       <div class="stat-row" id="stat-dodge-row" hidden><span>Dodges</span><strong id="stat-e0">0</strong><strong id="stat-e1">0</strong></div>
+      <div class="stat-row" id="stat-chains-row" hidden><span>Chains won</span><strong id="stat-w0">0</strong><strong id="stat-w1">0</strong></div>
+      <div class="stat-row" id="stat-rewards-row" hidden><span>Rewards claimed</span><strong id="stat-r0">0</strong><strong id="stat-r1">0</strong></div>
       <div class="stat-row"><span>Damage dealt</span><strong id="stat-d0">0</strong><strong id="stat-d1">0</strong></div>
       <div class="stat-summary"><span>Moves <strong id="stat-moves">0</strong></span><span>Longest chain <strong id="stat-longest">0</strong></span></div>
     </section>
@@ -114,7 +127,7 @@
       <div class="side-heading"><h2>Fight log</h2><button id="export" class="text-button">Export log</button></div>
       <div id="fight-log" class="fight-log" aria-label="Recent moves"></div>
     </section>
-    <section class="side-panel test-panel"><div class="side-heading"><h2>Playtest</h2></div><div class="test-row"><span>Starting health</span><strong id="setting-health">20</strong></div><div class="test-row"><span>Hand size</span><strong id="setting-hand">5</strong></div><div class="test-row"><span>Lower card</span><strong id="setting-lower">New row</strong></div><div class="active-rules" id="active-rules"></div><button class="secondary wide" id="settings-open">Change settings</button></section>
+    <section class="side-panel test-panel"><div class="side-heading"><h2>Playtest</h2></div><div class="test-row"><span>Starting health</span><strong id="setting-health">20</strong></div><div class="test-row"><span>Hand size</span><strong id="setting-hand">5</strong></div><div class="test-row"><span>Failed attack</span><strong id="setting-lower">New row</strong></div><div class="active-rules" id="active-rules"></div><button class="secondary wide" id="settings-open">Change settings</button></section>
   </aside>
 </main>
 
@@ -122,20 +135,30 @@
   <div class="dialog-head"><div><h2 id="rules-title">How to play</h2><p>Reduce the computer's health to zero.</p></div><button class="close-button" data-close="rules-dialog" aria-label="Close">×</button></div>
   <p>Both players take turns adding one card to a single shared row. An opening card can be any value. Aces are 1, Jacks 11, Queens 12 and Kings 13. Suits matter only when matching-suit blocks are enabled.</p>
   <div class="rules-list">
-    <div><span class="rule-icon attack">↑</span><div><h3>Higher — attack</h3><p>Increase the attack value. No damage is dealt unless the combo rule is enabled and you increase by exactly one.</p></div></div>
-    <div><span class="rule-icon counter">=</span><div><h3>Equal — counter</h3><p>Return the first card in the shared row to your hand, regardless of who played it. Discard every other card in the row. Your opponent opens the next exchange.</p></div></div>
-    <div><span class="rule-icon damage">↓</span><div><h3>Lower — take damage</h3><p>Lose health equal to the difference. By default, discard the previous row and start a new one with your card. The keep-row option leaves the previous cards in place.</p></div></div>
+    <div><span class="rule-icon attack">↑</span><div><h3>Higher — attack</h3><p>Increase the attack value. With reversal counters enabled, follow the current attack direction instead. No damage is dealt unless the combo rule is enabled and the difference is exactly one.</p></div></div>
+    <div><span class="rule-icon counter">=</span><div><h3>Equal — counter</h3><p>Return the first card in the shared row to your hand, regardless of who played it. Discard every other card in the row. Your opponent opens the next exchange. If reversal counters are enabled, reverse the direction instead.</p></div></div>
+    <div><span class="rule-icon damage">↓</span><div><h3>Wrong direction — take damage</h3><p>Lose health equal to the difference. By default, discard the previous row and start a new one with your card. The keep-row option leaves the previous cards in place.</p></div></div>
   </div>
   <h3>Experimental rules</h3>
   <div class="rules-list">
-    <div><span class="rule-icon combo">+1</span><div><h3>Combo attack</h3><p>Play exactly one value higher than the current attack to deal one damage to the opponent. The opening card of an exchange is not a combo attack.</p></div></div>
-    <div><span class="rule-icon block">♠</span><div><h3>Matching-suit block</h3><p>When playing a lower card with the same suit as the preceding card, reduce the difference by two, to a minimum of zero. The card becomes the new attack value and follows the selected lower card rule.</p></div></div>
+    <div><span class="rule-icon combo">+1</span><div><h3>Combo attack</h3><p>Play exactly one rank in the current attack direction to deal one damage to the opponent. The opening card of an exchange is not a combo attack.</p></div></div>
+    <div><span class="rule-icon block">♠</span><div><h3>Matching-suit block</h3><p>When playing against the attack direction with the same suit as the preceding card, reduce the difference by two, to a minimum of zero. The card becomes the new attack value and follows the selected lower card rule.</p></div></div>
     <div><span class="rule-icon dodge">A</span><div><h3>Ace dodge</h3><p>Playing an Ace against any existing attack automatically avoids all damage. Discard the previous row, keep the Ace as the first card of a new row (value 1), and draw normally. No card is recovered. Your opponent responds to the Ace. An opening Ace simply starts the row at 1. If Ace dodges are switched off, Aces follow the normal rank-1 rules.</p></div></div>
+    <div><span class="rule-icon reverse">↕</span><div><h3>Reversal counters</h3><p>Matching the current rank reverses the direction of the chain. Both cards remain in the row and no card is recovered. Continue with lower ranks until another match reverses it again. A fresh row always starts ascending. Aces still dodge if enabled.</p></div></div>
+    <div><span class="rule-icon chain">⇄</span><div><h3>Chain rewards</h3><p>If a player takes damage by playing against the direction and starts a new row, their opponent may swap one card in hand for any card in the completed chain (excluding the card that starts the next row). Show both exchanged cards. No reward for a zero-damage block, dodge or knockout. This option requires the new-row rule.</p></div></div>
   </div>
   <p>Draw back to your chosen hand size after every turn. A recovered card replaces the normal draw. When the deck runs out, shuffle the discard pile. If both are empty, recycle the middle of the row, preserving its first and last cards.</p>
   <p class="help-line">Medium and Hard estimate possible hidden hands and search future exchanges; Easy makes simpler choices. The computer sees only its cards and public information, not your hand or the order of the remaining deck.</p>
   <div class="dialog-actions"><button class="primary" data-close="rules-dialog">Close rules</button></div>
 </dialog>
-<script type="module" src="./app.mjs?v=0.6"></script>
+<dialog id="reward-dialog" aria-labelledby="reward-title">
+  <div class="dialog-head"><div><h2 id="reward-title">Chain won!</h2><p>Choose a card from the completed chain and a card from your hand to exchange. Or skip the reward.</p></div></div>
+  <h3>Take from the chain</h3>
+  <div class="reward-choices" id="reward-offers" aria-label="Cards in completed chain"></div>
+  <h3>Discard from your hand</h3>
+  <div class="reward-choices" id="reward-hand" aria-label="Cards in your hand"></div>
+  <div class="dialog-actions"><button class="secondary" id="skip-reward" type="button">Skip reward</button><button class="primary" id="claim-reward" type="button" disabled>Exchange cards</button></div>
+</dialog>
+<script type="module" src="./app.mjs?v=0.7"></script>
 </body>
 </html>

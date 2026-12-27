@@ -1,6 +1,6 @@
 // Imperfect-information search over complete cards, preserving suits when the
 // blocking rule is active. The live human hand and stock order are never read.
-import {classify} from "./rules.mjs?v=0.6";
+import {classify} from "./rules.mjs?v=0.7";
 const SUITS=["spades","hearts","clubs","diamonds"];
 const DECK=Array.from({length:52},(_,i)=>i);
 const rank=c=>c%13+1;
@@ -10,21 +10,24 @@ const cardId=c=>SUITS[suit(c)]+"-"+rank(c);
 const token=cardId;
 const maxRank=a=>a.length?Math.max(...a.map(rank)):0;
 function shuffle(a,rng){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-function recoveredCards(g,player){
+export function recoveredCards(g,player){
   const known=new Map();
-  for(const e of g.log){if(e.player!==player)continue;known.delete(e.card.id);if(e.recovered)known.set(e.recovered.id,e.recovered);}
+  for(const e of g.log){
+    if(e.player===player){known.delete(e.card.id);if(e.recovered)known.set(e.recovered.id,e.recovered);}
+    if(e.reward?.player===player&&e.reward.taken){known.delete(e.reward.discarded.id);known.set(e.reward.taken.id,e.reward.taken);}
+  }
   return [...known.values()];
 }
 export function publicInformation(g){
   const own=g.hands[1].map(code),row=g.row.map(e=>code(e.card)),discard=g.discard.map(code);
   const humanKnown=recoveredCards(g,0).map(code);
   const unseen=[...DECK];
-  for(const c of [...own,...row,...discard,...humanKnown]){
+  for(const c of [...own,...row,...discard,...humanKnown,...(g.pendingReward?.cards??[]).map(code)]){
     const i=unseen.indexOf(c);if(i<0)throw new Error("Invalid public card count");unseen.splice(i,1);
   }
   const lastHuman=g.log.findLast(e=>e.player===0);
   return {own,row,discard,humanKnown,unseen,unknownInHand:g.hands[0].length-humanKnown.length,
-    hp:[...g.hp],handSize:g.settings.handSize,settings:{...g.settings},
+    hp:[...g.hp],direction:g.direction??1,handSize:g.settings.handSize,settings:{...g.settings},
     lastHuman:lastHuman?{type:lastHuman.type,played:lastHuman.card.value,prior:lastHuman.prior,damage:lastHuman.damage}:null};
 }
 function sampleWorld(info,rng){

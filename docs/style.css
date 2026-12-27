@@ -141,3 +141,22 @@ dialog { color:var(--text);background:var(--panel);border:2px solid #8c79ac;padd
   .game-status { padding:9px;min-height:59px }.game-status h2 { font-size:.95rem }.game-status p { font-size:.78rem }.table-header { padding:10px }.table-header h2,.hand-header h2 { font-size:.94rem }.target-info { gap:6px }.target-info span { font-size:.68rem }.target-info strong { min-height:35px;min-width:35px;font-size:1.24rem }.table-caption { font-size:.76rem }.sequence-window { padding:7px 10px 10px;min-height:141px }.sequence-row { min-height:123px;gap:9px }.sequence-entry .playing-card { width:64px;height:89px }.sequence-entry .card-owner { font-size:.68rem }.table-footer { padding:9px 10px;gap:5px;font-size:.72rem }.deck-details { gap:8px }.deck-icon,.discard-icon { width:10px;height:13px }.hand-panel { padding:11px 9px }.hand-header { margin-bottom:8px }.hand-header p { font-size:.76rem }.hand { justify-content:flex-start;gap:7px;padding:4px 3px 7px }.hand .playing-card { width:clamp(55px,15vw,74px) }.playing-card .corner { font-size:.81rem;left:4px;top:4px;min-width:8px }.playing-card .corner.bottom { right:4px;bottom:4px }.playing-card .corner small { font-size:.62rem }.card-centre b,.sequence-entry .card-centre b { font-size:1.58rem }.card-centre>span,.sequence-entry .card-centre>span { font-size:1.2rem }.card-centre { gap:3px }.playing-card::after { display:none }.card-action { font-size:.65rem;min-width:0;padding:3px 4px }.legend { font-size:.68rem;margin-top:6px;gap:10px }.opponent-hand { font-size:.66rem }.card-back { width:14px;height:20px }.sidebar { display:flex;gap:10px }.side-panel { padding:12px }.fight-log { max-height:210px }.dialog-head h2 { font-size:1.25rem }dialog { padding:16px }.dialog-actions button { flex:1 }
 }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important;transition:none!important;scroll-behavior:auto!important } }
+
+/* Experimental attack direction and chain rewards */
+.reverse,.rule-icon.reverse,.card-action.reverse {background:#383e65;color:#c8d6ff;border-color:#92a1e2}
+.chain,.rule-icon.chain {background:#4e3e36;color:#ffe29b;border-color:#d2b16b}
+.direction-badge {display:inline-flex;align-items:center;padding:4px 7px;margin-top:8px;gap:4px;font-size:.78rem;font-weight:800;color:#bdeedc;background:#244b4d;border:1px solid #7fbbb4}
+.direction-badge.down {color:#e1d4ff;background:#45385f;border-color:#ab95dc}
+.sequence-entry.reversed .card-owner {color:#d0c6ff}
+.reward-note {color:#ffe0a5}
+#reward-dialog {max-width:650px}
+#reward-dialog h3 {font-size:.94rem;margin:14px 0 6px}
+.reward-choices {display:flex;gap:10px;overflow-x:auto;padding:6px 5px 12px;scrollbar-color:#8176a9 #222139}
+.reward-choice {background:none;border:2px solid transparent;padding:4px;flex:none;color:var(--text)}
+.reward-choice .playing-card {width:65px;height:91px}
+.reward-choice .card-centre b {font-size:1.7rem}
+.reward-choice .card-centre>span {font-size:1.2rem}
+.reward-choice[aria-pressed="true"] {border-color:var(--amber);background:#5b4946}
+.reward-choice:hover {border-color:#b7a7d2}
+.reward-choice:focus-visible {outline:2px solid var(--amber);outline-offset:1px}
+@media(max-width:480px){.reward-choice .playing-card{width:53px;height:74px}.reward-choices{gap:6px}.reward-choice{padding:3px}}

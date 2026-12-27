@@ -1,18 +1,20 @@
 import assert from 'node:assert/strict';
-import {createGame,makeDeck,play,chooseAI,outcome,legalMoves,target,first,DEFAULTS} from './docs/engine.mjs';
+import {createGame,makeDeck,play,resolveReward,chooseAI,outcome,legalMoves,target,first,DEFAULTS} from './docs/engine.mjs';
 import {publicInformation} from './docs/ai.mjs';
-import {makeAIInformation,chooseAIFromInfo} from './docs/ai-next.mjs';
+import {makeAIInformation,chooseAIFromInfo,chooseAIReward} from './docs/ai-next.mjs';
 const deck=makeDeck();
 function put(g,who,id){
-  const containers=[g.stock,g.discard,g.hands[0],g.hands[1]];
-  let found;
-  for(const pile of containers){const idx=pile.findIndex(x=>x.id===id);if(idx>=0){found=pile.splice(idx,1)[0];break;}}
-  assert(found);
-  const old=g.hands[who].pop(); if(old)g.stock.push(old);g.hands[who].push(found);
+  const hand=g.hands[who];
+  if(hand.some(c=>c.id===id))return;
+  for(const pile of [g.stock,g.discard,g.hands[1-who]]){
+    const idx=pile.findIndex(x=>x.id===id);
+    if(idx>=0){const old=hand.pop();const found=pile.splice(idx,1,...(old?[old]:[]))[0];hand.push(found);return;}
+  }
+  assert.fail("Fixture card not available: "+id);
 }
-function allCards(g){return [...g.stock,...g.discard,...g.hands.flat(),...g.row.map(e=>e.card)];}
+function allCards(g){return [...g.stock,...g.discard,...g.hands.flat(),...g.row.map(e=>e.card),...(g.pendingReward?.cards??[])];}
 function check(g){assert.equal(allCards(g).length,52);assert.equal(new Set(allCards(g).map(c=>c.id)).size,52);assert(g.hp.every(x=>x>=0));}
-assert.equal(DEFAULTS.lower,'restart');assert.equal(DEFAULTS.aceDodge,true);
+assert.equal(DEFAULTS.lower,'restart');assert.equal(DEFAULTS.aceDodge,true);assert.equal(DEFAULTS.reversal,false);assert.equal(DEFAULTS.chainRewards,false);
 let g=createGame({starter:'you',lower:'keep',aceDodge:false});
 put(g,0,'clubs-3');play(g,0,'clubs-3');
 put(g,1,'hearts-5');play(g,1,'hearts-5');
@@ -110,11 +112,69 @@ for(const id of ['hearts-1','clubs-2','spades-3']){
 h.hp[1]=1;assert.equal(chooseAI(h,seeded(17)),'hearts-1');check(h);
 h=scenario({combo:true},'spades-7','hearts-8');h.hp[0]=1;const lethal=chooseAI(h,seeded(29));assert.equal(outcome(h,h.hands[1].find(c=>c.id===lethal)).type,'combo');check(h);
 console.log('Validated combo damage and knockout, matching-suit reduction and zero-damage blocks, automatic Ace dodges, rank-1 follow-ups and toggle-off behaviour, and AI tactical use.');
-let variantGames=0,counts={combo:0,block:0,dodge:0};
-for(let mask=0;mask<8;mask++){
-  for(let i=0;i<24;i++){
+// Reversal counters preserve a single shared row, and flip at every match.
+function move(g,id){put(g,g.turn,id);const e=play(g,g.turn,id,seeded(g.moves+3));assert(e);check(g);return e;}
+h=createGame({starter:'you',reversal:true,combo:true,aceDodge:false});
+for(const id of ['clubs-3','hearts-6','spades-8','diamonds-9'])move(h,id);
+r=move(h,'hearts-9');assert.equal(r.type,'reverse');assert.equal(h.direction,-1);assert.equal(h.row.length,5);assert.equal(r.recovered,null);
+r=move(h,'clubs-8');assert.equal(r.type,'combo');assert.equal(r.damage,1);assert.equal(r.damagedPlayer,0);
+r=move(h,'diamonds-4');assert.equal(r.type,'attack');
+r=move(h,'hearts-4');assert.equal(r.type,'reverse');assert.equal(h.direction,1);assert.equal(h.row.length,8);
+r=move(h,'spades-5');assert.equal(r.type,'combo');
+for(const lower of ['restart','keep']){
+  h=createGame({starter:'you',reversal:true,aceDodge:false,suitBlock:true,lower});
+  move(h,'clubs-7');move(h,'hearts-7');r=move(h,'hearts-11');
+  assert.equal(r.type,'block');assert.equal(r.damage,2);assert.equal(h.direction,lower==='restart'?1:-1);
+  assert.equal(h.row.length,lower==='restart'?1:3);
+}
+for(const aceDodge of [true,false]){
+  h=createGame({starter:'you',reversal:true,aceDodge,combo:true});
+  move(h,'clubs-2');move(h,'hearts-2');r=move(h,'spades-1');
+  assert.equal(r.type,aceDodge?'dodge':'combo');assert.equal(h.direction,aceDodge?1:-1);assert.equal(target(h),1);
+}
+// Reward remains available until the winner exchanges a card or skips.
+h=createGame({starter:'you',chainRewards:true,reversal:true,lower:'keep',aceDodge:false});
+assert.equal(h.settings.lower,'restart');
+move(h,'clubs-3');move(h,'hearts-9');move(h,'diamonds-9');move(h,'spades-6');
+r=move(h,'clubs-10');assert.equal(r.damage,4);assert.equal(h.direction,1);
+assert.equal(h.pendingReward.player,1);assert.equal(h.pendingReward.cards.length,4);
+assert.equal(h.hands[0].length,4);assert.equal(h.hands[1].length,5);assert.equal(legalMoves(h).length,0);
+assert.equal(play(h,1,h.hands[1][0].id),null);assert.equal(chooseAI(h),null);
+const tradeOut=h.hands[1][0].id;
+assert.equal(resolveReward(h,0,'hearts-9',tradeOut),null);
+assert.equal(resolveReward(h,1,'clubs-10',tradeOut),null);
+assert.equal(resolveReward(h,1,'hearts-9',null),null);
+assert.equal(resolveReward(h,1,'hearts-9',tradeOut,seeded(55)).taken.id,'hearts-9');
+assert.equal(h.pendingReward,null);assert(h.hands[1].some(c=>c.id==='hearts-9'));
+assert(!h.hands[1].some(c=>c.id===tradeOut));assert.equal(h.hands[0].length,5);assert.equal(h.hands[1].length,5);assert.equal(h.turn,1);
+assert.equal(h.stats[1].chainsWon,1);assert.equal(h.stats[1].rewards,1);assert.equal(r.reward.pending,false);assert.equal(r.reward.offered.length,4);check(h);
+// Public information recognises a human reward, then removes it when played.
+h=createGame({starter:'you',chainRewards:true,aceDodge:false});
+move(h,'clubs-13');r=move(h,'spades-8');
+const removed=h.hands[0][0].id;
+resolveReward(h,0,'clubs-13',removed,seeded(12));assert.deepEqual(publicInformation(h).humanKnown,[38]);check(h);
+r=play(h,0,'clubs-13',seeded(13));assert.equal(r.type,'attack');assert.equal(publicInformation(h).humanKnown.length,0);check(h);
+h=createGame({starter:'you',chainRewards:true,aceDodge:false});
+move(h,'hearts-13');r=move(h,'clubs-6');assert(h.pendingReward);
+assert(resolveReward(h,0,null,null,seeded(16)).skipped);assert.equal(h.stats[0].rewards,0);check(h);
+// Other resets and knockout don't offer a reward; classic counters persist.
+h=scenario({chainRewards:true,suitBlock:true},'hearts-12','hearts-11');r=play(h,1,'hearts-11');assert.equal(r.damage,0);assert.equal(h.pendingReward,null);check(h);
+h=scenario({chainRewards:true,aceDodge:true},'hearts-12','clubs-1');r=play(h,1,'clubs-1');assert.equal(h.pendingReward,null);check(h);
+h=scenario({chainRewards:true},'hearts-12','clubs-12');r=play(h,1,'clubs-12');assert.equal(r.type,'counter');assert.equal(r.recovered.id,'hearts-12');assert.equal(h.pendingReward,null);check(h);
+h=scenario({chainRewards:true},'hearts-12','clubs-3');h.hp[1]=1;r=play(h,1,'clubs-3');assert.equal(h.winner,0);assert.equal(h.pendingReward,null);check(h);
+h=scenario({chainRewards:true,combo:true},'hearts-6','clubs-7');r=play(h,1,'clubs-7');assert.equal(r.type,'combo');assert.equal(h.pendingReward,null);check(h);
+// Reward choice only reads the winning hand and public row/cards.
+h=createGame({starter:'computer',chainRewards:true,aceDodge:false});
+move(h,'clubs-13');move(h,'hearts-3');
+const rewardBlind={...h,hands:[new Proxy(h.hands[0],{get(){throw Error('hidden hand read');}}),h.hands[1]],stock:new Proxy(h.stock,{get(){throw Error('stock read');}})};
+assert.deepEqual(chooseAIReward(rewardBlind),chooseAIReward(h));
+let trade=chooseAIReward(h);resolveReward(h,1,trade?.takeId??null,trade?.discardId??null);check(h);
+console.log('Reversal direction, combos, suit blocks, Ace precedence, public reward choices, swap/skip, no extra cards and reward eligibility verified.');
+let variantGames=0,counts={combo:0,block:0,dodge:0,reverse:0,rewards:0};
+for(let mask=0;mask<32;mask++){
+  for(let i=0;i<12;i++){
     const difficulty=['easy','medium','hard'][i%3];
-    const game=createGame({difficulty,health:[10,20,30][i%3],handSize:3+(i%5),lower:i%2?'keep':'restart',combo:!!(mask&1),suitBlock:!!(mask&2),aceDodge:!!(mask&4)},seeded(mask*500+i+7));
+    const game=createGame({difficulty,health:[10,20,30][i%3],handSize:3+(i%5),lower:i%2?'keep':'restart',combo:!!(mask&1),suitBlock:!!(mask&2),aceDodge:!!(mask&4),reversal:!!(mask&8),chainRewards:!!(mask&16)},seeded(mask*500+i+7));
     const rng=seeded(1000+mask*31+i);
     for(let t=0;t<900&&game.winner===null;t++){
       const moves=legalMoves(game,game.turn);
@@ -122,6 +182,14 @@ for(let mask=0;mask<8;mask++){
       assert(moves.includes(id),"AI must choose a legal move");
       const event=play(game,game.turn,id,rng);assert(event);check(game);
       if(event.type in counts)counts[event.type]++;
+      if(event.type==="reverse"){assert(game.settings.reversal);assert.equal(event.direction,-event.priorDirection);}
+      if(game.pendingReward){
+        assert(event.damage>0);assert.equal(game.turn,game.pendingReward.player);assert.equal(legalMoves(game).length,0);
+        const picked=chooseAIReward(game,game.turn);
+        assert(resolveReward(game,game.turn,picked?.takeId??null,picked?.discardId??null,rng));
+        if(picked)counts.rewards++;
+        check(game);
+      }
       if(event.type==="combo")assert(game.settings.combo);
       if(event.type==="block")assert(game.settings.suitBlock);
       if(event.type==="dodge"){assert(game.settings.aceDodge);assert.equal(event.damage,0);assert.equal(event.recovered,null);assert.equal(game.row.length,1);assert.equal(target(game),1);assert.equal(game.row[0].card.id,event.card.id);}
@@ -131,4 +199,4 @@ for(let mask=0;mask<8;mask++){
     assert.notEqual(game.winner,null);variantGames++;
   }
 }
-console.log(`${variantGames} matches across all eight rule combinations completed with intact decks; experimental actions: ${JSON.stringify(counts)}.`);
+console.log(`${variantGames} matches across all 32 rule combinations completed with intact decks; experimental actions: ${JSON.stringify(counts)}.`);

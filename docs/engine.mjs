@@ -1,12 +1,12 @@
-import {chooseAIFromInfo,makeAIInformation} from "./ai-next.mjs?v=0.6";
-import {classify} from "./rules.mjs?v=0.6";
+import {chooseAIFromInfo,makeAIInformation} from "./ai-next.mjs?v=0.7";
+import {classify} from "./rules.mjs?v=0.7";
 export const SUITS = [
   { name: "spades", symbol: "♠", colour: "black" },
   { name: "hearts", symbol: "♥", colour: "red" },
   { name: "clubs", symbol: "♣", colour: "black" },
   { name: "diamonds", symbol: "♦", colour: "red" }
 ];
-export const DEFAULTS = { health: 20, handSize: 5, difficulty: "hard", starter: "random", lower: "restart", combo:false, suitBlock:false, aceDodge:true };
+export const DEFAULTS = { health: 20, handSize: 5, difficulty: "hard", starter: "random", lower: "restart", combo:false, suitBlock:false, aceDodge:true, reversal:false, chainRewards:false };
 export const rank = c => ({1:"A",11:"J",12:"Q",13:"K"}[c.value] || String(c.value));
 export const shortCard = c => rank(c) + c.symbol;
 export const fullCard = c => ({1:"Ace",11:"Jack",12:"Queen",13:"King"}[c.value] || c.value) + " of " + c.suit;
@@ -20,19 +20,20 @@ export function shuffle(cards, rng=Math.random) {
 }
 export function createGame(settings={},rng=Math.random) {
   const o = {...DEFAULTS,...settings};
+  if(o.chainRewards)o.lower="restart";
   const deck=shuffle(makeDeck(),rng);
   const hands=[deck.splice(0,o.handSize),deck.splice(0,o.handSize)];
   const turn=o.starter==="you"?0:o.starter==="computer"?1:Math.floor(rng()*2);
-  return { settings:o, stock:deck, discard:[], row:[], hands, hp:[o.health,o.health], turn, starter:turn,
-    winner:null, moves:0, longest:0, log:[], recycling:0, stats:[0,1].map(()=>({attacks:0,counters:0,combo:0,blocks:0,dodges:0,damage:0})) };
+  return { settings:o, stock:deck, discard:[], row:[], direction:1, pendingReward:null, hands, hp:[o.health,o.health], turn, starter:turn,
+    winner:null, moves:0, longest:0, log:[], recycling:0, stats:[0,1].map(()=>({attacks:0,counters:0,combo:0,blocks:0,dodges:0,damage:0,reversals:0,chainsWon:0,rewards:0})) };
 }
 export const target = g => g.row.at(-1)?.card.value ?? 0;
 export const first = g => g.row[0]?.card ?? null;
 export function outcome(g,card) {
-  return classify(g.settings,target(g),g.row.at(-1)?.card.suit,card.value,card.suit);
+  return classify(g.settings,target(g),g.row.at(-1)?.card.suit,card.value,card.suit,g.direction);
 }
 export function legalMoves(g,who=g.turn) {
-  return g.hands[who].map(c=>c.id);
+  return g.pendingReward?[]:g.hands[who].map(c=>c.id);
 }
 function refill(g,who,rng) {
   let recycled=0;
@@ -50,36 +51,46 @@ function refill(g,who,rng) {
   return recycled;
 }
 export function play(g,who,cardId,rng=Math.random) {
-  if(g.winner!==null || g.turn!==who || typeof cardId!=="string") return null;
+  if(g.winner!==null || g.pendingReward || g.turn!==who || typeof cardId!=="string") return null;
   const index=g.hands[who].findIndex(c=>c.id===cardId);
   if(index===-1)return null;
-  const card=g.hands[who][index],prior=target(g),result=outcome(g,card);
+  const card=g.hands[who][index],prior=target(g),priorDirection=g.direction,priorSuit=g.row.at(-1)?.card.suit,result=outcome(g,card);
   if(!result)return null;
   g.hands[who].splice(index,1);
   g.moves++;
-  g.row.push({card,player:who,move:g.moves});
+  g.row.push({card,player:who,move:g.moves,reversed:result.type==="reverse"});
   if(result.type!=="dodge" && !(g.settings.lower==="restart" && ["damage","block"].includes(result.type)))g.longest=Math.max(g.longest,g.row.length);
-  let recovered=null;
+  let recovered=null,reward=null;
   let damagedPlayer=null;
-  if(result.type==="counter"){
+  if(result.type==="reverse"){
+    g.direction=-g.direction;
+    g.stats[who].counters++;g.stats[who].reversals++;
+  }else if(result.type==="counter"){
     recovered=g.row.shift().card;
     g.hands[who].push(recovered);
     g.discard.push(...g.row.map(e=>e.card));
-    g.row=[];
+    g.row=[];g.direction=1;
     g.stats[who].counters++;
   }else if(result.type==="dodge"){
     // Discard the previous exchange, but the Ace is the first card of the next one.
     const latest=g.row.pop();
     g.discard.push(...g.row.map(e=>e.card));
-    g.row=[latest];
+    g.row=[latest];g.direction=1;
     g.stats[who].dodges++;
   }else if(result.type==="damage"||result.type==="block"){
     damagedPlayer=who;
     if(result.type==="block")g.stats[who].blocks++;
     if(g.settings.lower==="restart"){
       const latest=g.row.pop();
-      g.discard.push(...g.row.map(e=>e.card));
-      g.row=[latest];
+      const cards=g.row.map(e=>e.card);
+      g.row=[latest];g.direction=1;
+      if(g.settings.chainRewards&&result.damage>0&&cards.length){
+        g.stats[1-who].chainsWon++;
+        if(result.damage<g.hp[who]){
+          g.pendingReward={player:1-who,loser:who,cards,move:g.moves};
+          reward={player:1-who,offered:cards.slice(),pending:true,taken:null,discarded:null,skipped:false};
+        }else g.discard.push(...cards);
+      }else g.discard.push(...cards);
     }
   }else{
     g.stats[who].attacks++;
@@ -91,11 +102,31 @@ export function play(g,who,cardId,rng=Math.random) {
     if(g.hp[damagedPlayer]===0)g.winner=1-damagedPlayer;
   }
   g.longest=Math.max(g.longest,g.row.length);
-  const recycled=g.winner===null?refill(g,who,rng):0;
-  const event={move:g.moves,player:who,card,prior,type:result.type,damage:result.damage,damagedPlayer,recovered,hp:[...g.hp],rowLength:g.row.length,recycled};
+  const recycled=g.winner===null&&!g.pendingReward?refill(g,who,rng):0;
+  const event={move:g.moves,player:who,card,prior,priorSuit,priorDirection,direction:g.direction,reward,type:result.type,damage:result.damage,damagedPlayer,recovered,hp:[...g.hp],rowLength:g.row.length,recycled};
   g.log.push(event);
   if(g.winner===null)g.turn=1-who;
   return event;
+}
+// Resolve the public exchange before drawing the losing player's replacement.
+// The winning player's hand size and turn do not change.
+export function resolveReward(g,who,takeId=null,discardId=null,rng=Math.random){
+  const pending=g.pendingReward;
+  if(!pending||pending.player!==who||g.winner!==null)return null;
+  const skip=takeId===null&&discardId===null;
+  const i=pending.cards.findIndex(c=>c.id===takeId),j=g.hands[who].findIndex(c=>c.id===discardId);
+  if(!skip&&(i<0||j<0))return null;
+  const event=g.log.find(e=>e.move===pending.move);
+  if(!skip){
+    const taken=pending.cards.splice(i,1)[0],discarded=g.hands[who].splice(j,1,taken)[0];
+    g.discard.push(discarded);g.stats[who].rewards++;
+    Object.assign(event.reward,{taken,discarded});
+  }
+  g.discard.push(...pending.cards);
+  g.pendingReward=null;
+  Object.assign(event.reward,{pending:false,skipped:skip});
+  event.recycled=refill(g,pending.loser,rng);
+  return event.reward;
 }
 export function chooseLegacyAI(g,rng=Math.random) {
   const hand=g.hands[1];
@@ -140,5 +171,5 @@ export function chooseLegacyAI(g,rng=Math.random) {
 }
 
 export function chooseAI(g,rng=Math.random,options={}) {
-  return chooseAIFromInfo(makeAIInformation(g),rng,options);
+  return g.pendingReward?null:chooseAIFromInfo(makeAIInformation(g),rng,options);
 }
